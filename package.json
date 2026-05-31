@@ -1,0 +1,21 @@
+{
+  "name": "devjourney",
+  "version": "1.0.0",
+  "description": "Your personal tech learning dashboard. Track DSA, books, projects, fundamentals, skills, papers, and more.",
+  "main": "public/index.html",
+  "scripts": {
+    "start": "npx http-server public -c-1 -o",
+    "dev": "npx http-server public -c-1",
+    "python": "python -m http.server 8000 --directory public"
+  },
+  "keywords": [
+    "learning",
+    "tracker",
+    "dsa",
+    "neetcode",
+    "progress",
+    "dashboard"
+  ],
+  "author": "",
+  "license": "MIT"
+}

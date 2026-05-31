@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DevJourney — Cyberpunk Tracker</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-name">DEV//JOURNEY</div>
+      <div class="brand-sub">v3.0 · cyberpunk edition</div>
+    </div>
+
+    <nav>
+      <button class="nav-btn active" data-tab="home">Home</button>
+      <button class="nav-btn" data-tab="dsa">DSA / Neetcode</button>
+      <button class="nav-btn" data-tab="books">Books</button>
+      <button class="nav-btn" data-tab="learning">Fundamentals</button>
+      <button class="nav-btn" data-tab="projects">Projects</button>
+      <button class="nav-btn" data-tab="skills">Skills</button>
+      <button class="nav-btn" data-tab="research">Research</button>
+      <button class="nav-btn" data-tab="later">Learn Later</button>
+      <button class="nav-btn" data-tab="journal">Journal</button>
+      <button class="nav-btn" data-tab="settings">Settings</button>
+      <button class="nav-btn" data-tab="profile">Profile</button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="export-btn" onclick="exportData()">↓ Export JSON</button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main id="content">
+    <div id="top-banner">
+      <span class="banner-text">DEV//JOURNEY &nbsp;·&nbsp; v3.0</span>
+      <span class="banner-status">● ONLINE</span>
+    </div>
+    <div id="tab-home"     class="tab active"></div>
+    <div id="tab-dsa"      class="tab"></div>
+    <div id="tab-books"    class="tab"></div>
+    <div id="tab-learning" class="tab"></div>
+    <div id="tab-projects" class="tab"></div>
+    <div id="tab-skills"   class="tab"></div>
+    <div id="tab-research" class="tab"></div>
+    <div id="tab-later"    class="tab"></div>
+    <div id="tab-journal"  class="tab"></div>
+    <div id="tab-settings" class="tab"></div>
+    <div id="tab-profile"  class="tab"></div>
+  </main>
+
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal(event)">
+  <div class="modal" id="modal-box">
+    <div class="modal-header">
+      <h3 id="modal-title">Edit</h3>
+      <button class="modal-close" onclick="closeModalDirect()">[ ESC ]</button>
+    </div>
+    <div id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModalDirect()">Cancel</button>
+      <button id="modal-confirm">[ SAVE ]</button>
+    </div>
+  </div>
+</div>
+
+<!-- Load order: data → render → app (app depends on render fns being defined) -->
+<script src="./data.js"></script>
+<script src="./render.js"></script>
+<script src="./app.js"></script>
+<script>
+// ── PROFILE WEIGHT HANDLERS ───────────────────────────────────────────────
+function updateProfileWeight(key, val) {
+  DB.profileOverrides = DB.profileOverrides || {};
+  DB.profileOverrides[key] = parseFloat(val);
+  saveData();
+  // Redraw radar live without full re-render
+  const learn = getTotalLearningDone();
+  const streak = getStreak();
+  function autoStat(k) {
+    const neetPct  = Math.round(getTotalNeetSolved() / 150 * 100);
+    const learnPct = learn.total ? Math.round(learn.done / learn.total * 100) : 0;
+    const projDone = getProjectsDone(), projTotal = DB.projects.length || 1;
+    const booksPct = DB.books.length ? Math.round(DB.books.reduce((s,b) => s + (b.read/Math.max(b.total,1)), 0) / DB.books.length * 100) : 0;
+    const papersDone = DB.research.filter(r => r.status === 'done').length;
+    const papersTotal = DB.research.length || 1;
+    const streakScore = Math.min(100, streak * 10);
+    const jobSkillAvg = DB.skills.job.length ? Math.round(DB.skills.job.reduce((s,sk) => s + sk.level, 0) / DB.skills.job.length) : 0;
+    const map = { dsa: neetPct, fundamentals: learnPct, projects: Math.round(projDone/projTotal*100), reading: Math.round((booksPct + Math.round(papersDone/papersTotal*100))/2), consistency: streakScore, skills: jobSkillAvg };
+    return map[k] || 0;
+  }
+  const AXES = [
+    { key:'dsa', label:'DSA', color:'#c96fff' },
+    { key:'fundamentals', label:'Fundamentals', color:'#00eeff' },
+    { key:'projects', label:'Projects', color:'#ff4d8d' },
+    { key:'reading', label:'Reading', color:'#ffe44d' },
+    { key:'consistency', label:'Consistency', color:'#4dff91' },
+    { key:'skills', label:'Skills', color:'#c96fff' },
+  ];
+  const ov = DB.profileOverrides || {};
+  const statVals = AXES.map(a => {
+    const auto = autoStat(a.key);
+    const weight = ov[a.key] !== undefined ? parseFloat(ov[a.key]) : 1;
+    const v = Math.min(100, Math.round(auto * weight));
+    // update legend
+    const el = document.querySelector(`#pw-val-${a.key}`);
+    // update legend val color spans
+    const legVals = document.querySelectorAll('.radar-legend-val');
+    return { ...a, auto, weight, val: v };
+  });
+  drawRadar(statVals);
+  // Also redraw home-radar if visible
+  if (document.getElementById('home-radar')) {
+    drawRadar(statVals, 'home-radar');
+  }
+  // Update legend values
+  AXES.forEach((a,i) => {
+    // profile tab legend
+    const el = document.querySelectorAll('.radar-legend-val')[i];
+    if (el) el.textContent = statVals[i].val + '%';
+    // home tab legend
+    const hel = document.querySelector(`.home-radar-val-${a.key}`);
+    if (hel) hel.textContent = statVals[i].val + '%';
+  });
+}
+
+function resetProfileWeights() {
+  DB.profileOverrides = {};
+  saveData();
+  renderProfile();
+}
+
+// Register profile in RENDERS after DOMContentLoaded
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof RENDERS !== 'undefined') RENDERS.profile = renderProfile;
+});
+// Also try immediately in case scripts load synchronously
+if (typeof RENDERS !== 'undefined') RENDERS.profile = renderProfile;
+</script>
+
+</body>
+</html>
