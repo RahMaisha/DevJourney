@@ -1,0 +1,240 @@
+/* ============================================================================
+   QUEST SKIN — the pixel-RPG layer
+   ----------------------------------------------------------------------------
+   Everything here is scoped to :root[data-palette="quest"], so choosing the
+   Quest palette re-skins the app and every other palette stays untouched.
+
+   The rule from the plan holds: skin the surface, never the structure. No
+   layout changes, no grid of unlabelled slots — the same accessible lists and
+   cards, wearing a wooden frame.
+   ========================================================================== */
+
+/* ── FONTS — self-hosted so the PWA still works offline (24 KB total) ────── */
+
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url('./fonts/pixelify-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F, U+2190-2BFF;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('./fonts/silkscreen-400-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('./fonts/silkscreen-700-latin.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+
+/* ── TYPE ────────────────────────────────────────────────────────────────
+   Pixel faces are DISPLAY faces. Headings, levels, XP and stat values get
+   them; anything you actually read keeps the system sans. Pixel type gets
+   less legible as it shrinks, so the 16px body floor matters more here.   */
+
+:root[data-palette="quest"] {
+  --font-display: 'Pixelify Sans', ui-serif, Georgia, serif;
+  --font-mono:    'Silkscreen', ui-monospace, Consolas, monospace;
+
+  /* Chunky, square, hard-edged. */
+  --r-sm: 0px; --r-md: 0px; --r-lg: 0px; --r-xl: 0px;
+
+  /* Hard shadows only — a blur radius reads as modern, not pixel. */
+  --shadow-sm: 0 2px 0 var(--rule-strong);
+  --shadow-md: 0 3px 0 var(--rule-strong);
+  --shadow-lg: 0 4px 0 var(--rule-strong), 0 8px 0 rgb(0 0 0 / 0.28);
+
+  --ease:     steps(4, end);
+  --ease-out: steps(5, end);
+}
+
+/* Labels get the tiny pixel face and a wider track. */
+:root[data-palette="quest"] .label,
+:root[data-palette="quest"] .banner-label,
+:root[data-palette="quest"] .banner-eyebrow,
+:root[data-palette="quest"] .log-date,
+:root[data-palette="quest"] .badge-name,
+:root[data-palette="quest"] th {
+  font-family: 'Silkscreen', var(--font-mono);
+  letter-spacing: 0.06em;
+}
+
+/* Silkscreen has no lowercase descender rhythm — give it room. */
+:root[data-palette="quest"] .badge-name { line-height: 1.5; }
+
+/* ── PANELS — the 9-slice wooden frame ───────────────────────────────────
+   border-image would take a real texture asset. Until that art exists this
+   is the same language in pure CSS: thick square border, lit top edge,
+   shadowed bottom, hard drop.                                             */
+
+:root[data-palette="quest"] .card,
+:root[data-palette="quest"] .stat,
+:root[data-palette="quest"] .track-list,
+:root[data-palette="quest"] .proj,
+:root[data-palette="quest"] .quest,
+:root[data-palette="quest"] .sheet,
+:root[data-palette="quest"] .pal {
+  border-width: 3px;
+  border-color: var(--rule-strong);
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.10),
+    inset 0 -3px 0 rgb(0 0 0 / 0.22),
+    0 3px 0 var(--rule-strong);
+}
+
+/* Corner studs — the detail that sells a frame as a frame. */
+:root[data-palette="quest"] .card,
+:root[data-palette="quest"] .quest { position: relative; }
+
+:root[data-palette="quest"] .card::before,
+:root[data-palette="quest"] .card::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  width: 5px; height: 5px;
+  background: var(--accent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+:root[data-palette="quest"] .card::before { left: 4px; }
+:root[data-palette="quest"] .card::after  { right: 4px; }
+
+/* ── BUTTONS ─────────────────────────────────────────────────────────────
+   Pressable slabs: they sit on a hard shadow and physically drop on press. */
+
+:root[data-palette="quest"] .btn {
+  border-width: 2px;
+  border-color: var(--rule-strong);
+  box-shadow: 0 3px 0 var(--rule-strong);
+  font-family: var(--font-display);
+  font-size: var(--fs-base);
+  letter-spacing: 0.02em;
+}
+:root[data-palette="quest"] .btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+:root[data-palette="quest"] .btn-primary { border-color: var(--accent-hover); }
+
+:root[data-palette="quest"] .fab {
+  border: 3px solid var(--accent-hover);
+  box-shadow: 0 4px 0 var(--rule-strong), 0 8px 0 rgb(0 0 0 / 0.3);
+  font-family: var(--font-display);
+}
+:root[data-palette="quest"] .fab:active { transform: translateY(4px); box-shadow: 0 4px 0 rgb(0 0 0 / 0.3); }
+
+/* ── XP TRACK — segmented and chunky ─────────────────────────────────── */
+
+:root[data-palette="quest"] .xp-track { padding: 4px; border: 2px solid var(--rule-strong); }
+:root[data-palette="quest"] .xp-seg   { height: 14px; }
+:root[data-palette="quest"] .xp-lvl   { font-size: var(--fs-lg); }
+
+/* A lit segment gets a highlight band, like a filled game meter. */
+:root[data-palette="quest"] .xp-seg.on {
+  background:
+    linear-gradient(180deg,
+      rgb(255 255 255 / 0.35) 0 40%,
+      transparent 40% 100%),
+    var(--banner-ink);
+}
+:root[data-palette="quest"] .xp-plain .xp-seg.on {
+  background:
+    linear-gradient(180deg,
+      rgb(255 255 255 / 0.30) 0 40%,
+      transparent 40% 100%),
+    var(--accent);
+}
+
+/* ── QUEST CARDS ─────────────────────────────────────────────────────── */
+
+:root[data-palette="quest"] .quest      { border-left-width: 8px; }
+:root[data-palette="quest"] .q-name     { font-family: var(--font-display); font-size: var(--fs-md); }
+:root[data-palette="quest"] .q-rew      { font-family: 'Silkscreen', var(--font-mono); }
+:root[data-palette="quest"] .q-icon     { border: 2px solid var(--rule-strong); }
+
+/* ── RUNES — hexagonal gold medallions ───────────────────────────────── */
+
+:root[data-palette="quest"] .badge-medal {
+  border: none;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(160deg,
+    color-mix(in srgb, var(--accent) 55%, #FFFFFF) 0%,
+    var(--accent) 45%,
+    color-mix(in srgb, var(--accent) 70%, #000000) 100%);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  image-rendering: pixelated;
+}
+:root[data-palette="quest"] .badge-locked .badge-medal {
+  background: var(--surface-sunken);
+  color: var(--faint);
+  box-shadow: inset 0 0 0 2px var(--rule-strong);
+}
+:root[data-palette="quest"] .badge:hover .badge-medal { transform: translateY(-3px); }
+
+/* ── HEARTS ──────────────────────────────────────────────────────────── */
+
+:root[data-palette="quest"] .heart { width: 18px; height: 18px; image-rendering: pixelated; }
+
+/* ── TAB BAR / SIDEBAR ───────────────────────────────────────────────── */
+
+:root[data-palette="quest"] .tabbar     { border-top: 3px solid var(--rule-strong); }
+:root[data-palette="quest"] .tabbar-item{ font-family: 'Silkscreen', var(--font-mono); font-size: 10px; letter-spacing: .04em; }
+:root[data-palette="quest"] .sidebar    { border-right: 3px solid var(--rule-strong); }
+:root[data-palette="quest"] .sidebar-item,
+:root[data-palette="quest"] .segment    { font-family: var(--font-display); font-size: var(--fs-base); }
+:root[data-palette="quest"] .sidebar-brand { font-size: var(--fs-lg); }
+
+/* ── BANNER — dungeon torchlight instead of a soft gradient ──────────── */
+
+:root[data-palette="quest"] .banner {
+  border: 3px solid var(--rule-strong);
+  box-shadow: 0 4px 0 var(--rule-strong), 0 8px 0 rgb(0 0 0 / 0.28);
+}
+:root[data-palette="quest"] .banner-headline { font-size: var(--fs-2xl); }
+
+/* Swap the topographic contour texture for a plank pattern. */
+:root[data-palette="quest"] .banner::before {
+  background-image:
+    repeating-linear-gradient(0deg,
+      rgb(0 0 0 / 0.16) 0 2px,
+      transparent 2px 46px),
+    repeating-linear-gradient(90deg,
+      rgb(0 0 0 / 0.10) 0 2px,
+      transparent 2px 130px);
+  background-size: auto;
+  mix-blend-mode: normal;
+  opacity: 0.55;
+}
+
+/* ── PROGRESS + INPUTS ───────────────────────────────────────────────── */
+
+:root[data-palette="quest"] .progress { height: 10px; border: 2px solid var(--rule-strong); padding: 0; }
+:root[data-palette="quest"] .progress-fill {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.28) 0 40%, transparent 40% 100%),
+    var(--accent);
+}
+:root[data-palette="quest"] .input,
+:root[data-palette="quest"] .select,
+:root[data-palette="quest"] .textarea { border-width: 2px; }
+:root[data-palette="quest"] .check    { border-width: 3px; border-radius: 0; }
+
+/* The grain layer reads as film noise; a pixel skin wants clean flats. */
+:root[data-palette="quest"] ~ * .grain,
+:root[data-palette="quest"] .grain { display: none; }
+
+/* ── MOTION ──────────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-palette="quest"] .xp-seg.on { animation: seg-lock 320ms steps(3, end); }
+  @keyframes seg-lock { from { filter: brightness(2.2); } to { filter: none; } }
+}

@@ -196,10 +196,23 @@ const DB = loadData();
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 function uid()        { return Math.random().toString(36).slice(2, 9); }
-function today()      { return new Date().toISOString().slice(0, 10); }
-function dateStr(d)   { return d.toISOString().slice(0, 10); }
+// toISOString() returns UTC. At UTC+6 that filed every log between midnight
+// and 6am under the previous day, quietly breaking streaks. Use the local
+// calendar date instead.
+function dateStr(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+function today()      { return dateStr(new Date()); }
+function todayStr()   { return today(); }
+
+function logsOn(date) { return (DB.logs && DB.logs[date]) || []; }
+function loggedToday(){ return logsOn(today()).length; }
+function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+function pct(n, d)    { return d > 0 ? Math.round((n / d) * 100) : 0; }
 function formatDate(iso) {
-  const d = new Date(iso + 'T00:00:00');
+  const [y, m, dd] = iso.split('-').map(Number);
+  const d = new Date(y, m - 1, dd);
   return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 }
 function escHtml(str) {
@@ -244,6 +257,11 @@ function migrateProject(p) {
   return p;
 }
 DB.projects = DB.projects.map(migrateProject);
+
+// Game-layer state
+DB.logs       = DB.logs       || {};
+DB.dayBase    = DB.dayBase    || null;
+DB.questBonus = DB.questBonus || {};
 
 // Migrate learning items to support miniTasks
 DB.learning.forEach(phase => {

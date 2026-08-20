@@ -4,6 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DevJourney — Cyberpunk Tracker</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#FAF8F4" id="meta-theme">
+<script>
+  // Stamp the stored theme and palette before first paint, or the wrong one
+  // flashes on every load.
+  (function () {
+    try {
+      var t = localStorage.getItem('dj_theme');
+      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      var p = localStorage.getItem('dj_palette');
+      if (p && p !== 'forest') document.documentElement.dataset.palette = p;
+    } catch (e) {}
+  })();
+</script>
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./palettes.css">
+<link rel="stylesheet" href="./quest-skin.css">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -76,6 +93,7 @@
 <script src="./data.js"></script>
 <script src="./render.js"></script>
 <script src="./app.js"></script>
+<script src="./xp.js"></script>
 <script>
 // ── PROFILE WEIGHT HANDLERS ───────────────────────────────────────────────
 function updateProfileWeight(key, val) {

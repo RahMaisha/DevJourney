@@ -1,3 +1,14 @@
-﻿.DS_Store
+.DS_Store
 Thumbs.db
 *.log
+
+# Editor / tooling
+.claude/
+
+# Reference art only — unknown licences, not shipped.
+public/inspiration/
+__pycache__/
+*.pyc
+
+# Local Supabase keys, if you split them out
+public/config.local.js

@@ -72,7 +72,7 @@ function renderHome() {
     <div class="sticky-panel sticky-panel-goals" style="margin-bottom:20px">
       <div class="sticky-header">
         <span class="sticky-title">📌 TODAY'S GOALS</span>
-        ${goals.some(g => g.done) ? `<button class="btn-ghost-xs" onclick="clearDoneGoals()" style="font-size:9px;color:var(--text3)">clear done</button>` : ''}
+        ${goals.some(g => g.done) ? `<button class="btn-ghost-xs" onclick="clearDoneGoals()" style="font-size:12px;color:var(--text3)">clear done</button>` : ''}
       </div>
       <div class="sticky-goals-list">
         ${goals.map((g, i) => `
@@ -131,13 +131,13 @@ function renderHome() {
             <input id="week-focus-input" class="week-focus-input" placeholder="Add a focus for this week…" onkeydown="if(event.key==='Enter') addWeekFocus()">
             <button class="sticky-add-btn" style="border-color:var(--neon-yellow);color:var(--neon-yellow)" onclick="addWeekFocus()">+</button>
           </div>` : `<div class="empty-msg" style="text-align:center;padding:6px 0">7/7 slots filled 🔥</div>`}
-          ${weekDone > 0 ? `<div style="font-family:var(--font-mono);font-size:9px;color:var(--neon-green);margin-top:8px;text-align:right">${weekDone}/${weekFocus.length} done</div>` : ''}
+          ${weekDone > 0 ? `<div style="font-family:var(--font-mono);font-size:12px;color:var(--neon-green);margin-top:8px;text-align:right">${weekDone}/${weekFocus.length} done</div>` : ''}
         </div>
       </div>
       <div class="home-col">
         <div class="section-label">// GITHUB STATS</div>
         <div class="card github-card">
-          ${gh.username ? `<div style="font-family:var(--font-mono);font-size:10px;color:var(--neon-green);margin-bottom:10px">@${escHtml(gh.username)} · updated ${gh.updatedAt || '—'}</div>` : ''}
+          ${gh.username ? `<div style="font-family:var(--font-mono);font-size:12px;color:var(--neon-green);margin-bottom:10px">@${escHtml(gh.username)} · updated ${gh.updatedAt || '—'}</div>` : ''}
           <div class="github-stats-row">
             <div class="github-stat"><div class="github-stat-val" style="color:var(--neon-green)">${gh.commits || 0}</div><div class="github-stat-key">commits today</div></div>
             <div class="github-stat"><div class="github-stat-val" style="color:var(--neon-yellow)">${gh.streak || 0}</div><div class="github-stat-key">day streak</div></div>
@@ -166,7 +166,7 @@ function renderHome() {
               <input id="gh-prs" type="number" class="github-edit-input" value="${gh.prs || 0}" min="0">
             </div>
           </div>
-          <button class="btn-neon" style="width:100%;margin-top:8px;font-size:10px" onclick="saveGithubStats()">[ UPDATE STATS ]</button>
+          <button class="btn-neon" style="width:100%;margin-top:8px;font-size:12px" onclick="saveGithubStats()">[ UPDATE STATS ]</button>
         </div>
       </div>
     </div>
@@ -338,7 +338,7 @@ function renderHomeProfile() {
               <div class="radar-legend-item">
                 <div class="radar-legend-dot" style="background:${s.color};box-shadow:0 0 6px ${s.color}"></div>
                 <span class="radar-legend-label">${s.label}</span>
-                <span class="radar-legend-val home-radar-val-${s.key}" style="color:${s.color}">${s.val}%</span>
+                <span class="radar-legend-val home-radar-val-${s.key}">${s.val}%</span>
               </div>`).join('')}
           </div>
         </div>
@@ -350,7 +350,7 @@ function renderHomeProfile() {
           <div class="radar-weights-grid">
             ${statVals.map(s => `
               <div class="radar-weight-row">
-                <div class="radar-weight-label" style="color:${s.color}">${s.label}</div>
+                <div class="radar-weight-label"><i class="badge-dot" style="background:${s.color}"></i>${s.label}</div>
                 <div class="radar-weight-bar-wrap">
                   <input type="range" min="0" max="2" step="0.1"
                     value="${s.weight}"
@@ -359,7 +359,7 @@ function renderHomeProfile() {
                     oninput="updateProfileWeight('${s.key}',this.value);document.getElementById('pw-val-${s.key}').textContent=parseFloat(this.value).toFixed(1)+'x'">
                 </div>
                 <span class="radar-weight-val" id="pw-val-${s.key}">${s.weight.toFixed(1)}x</span>
-                <span class="radar-auto-val" style="color:${s.color}" title="auto-calculated">${s.auto}%</span>
+                <span class="radar-auto-val" title="auto-calculated">${s.auto}%</span>
               </div>`).join('')}
           </div>
           <div style="display:flex;gap:8px;margin-top:14px">
@@ -489,7 +489,7 @@ function renderDSA() {
           </div>
           <span class="neet-cat-name">${escHtml(cat.cat)}</span>
           <div class="neet-actions">
-            <span class="badge" style="color:${cat.color};border-color:${cat.color}40">${cat.solved}/${cat.total}</span>
+            <span class="badge"><i class="badge-dot" style="background:${cat.color}"></i>${cat.solved}/${cat.total}</span>
             <button class="btn-icon" onclick="editNeetCat(${idx})">Edit</button>
             <button class="btn-icon danger" onclick="deleteNeetCat(${idx})">Del</button>
           </div>
@@ -734,7 +734,7 @@ function renderBoardColumns() {
       html += `
         <div class="kanban-card" onclick="openProjectDetail('${p.id}')">
           <div class="kc-top">
-            <span class="kc-area" style="color:${areaCfg.col}">${areaCfg.icon} ${escHtml(p.area)}</span>
+            <span class="kc-area"><i class="badge-dot" style="background:${areaCfg.col}"></i>${areaCfg.icon} ${escHtml(p.area)}</span>
             <div class="item-actions" onclick="event.stopPropagation()">
               <button class="btn-icon danger" onclick="deleteProject(${idx})">✕</button>
             </div>
@@ -924,7 +924,7 @@ function renderProjectDetail(idx) {
             </select>
           </div>
           ${p.dueDate ? `<div class="meta-row"><span class="meta-key">DUE</span><span class="meta-val">${p.dueDate}</span></div>` : ''}
-          ${p.repo ? `<div class="meta-row"><span class="meta-key">REPO</span><a href="${escHtml(p.repo)}" target="_blank" class="resource-link" style="font-size:11px">↗ open</a></div>` : ''}
+          ${p.repo ? `<div class="meta-row"><span class="meta-key">REPO</span><a href="${escHtml(p.repo)}" target="_blank" class="resource-link" style="font-size:12px">↗ open</a></div>` : ''}
           <div class="meta-row" style="align-items:flex-start">
             <span class="meta-key">TAGS</span>
             <div class="tag-editor">
@@ -1177,7 +1177,7 @@ function renderJournal() {
         oninput="window._journalSearch=this.value;renderJournal()"
       >
       <div style="display:flex;align-items:center;gap:10px">
-        ${entries.length ? `<span style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">${filtered.length}/${entries.length} entries</span>` : ''}
+        ${entries.length ? `<span style="font-family:var(--font-mono);font-size:12px;color:var(--text3)">${filtered.length}/${entries.length} entries</span>` : ''}
         <button class="btn-neon" onclick="openAddJournalEntry()">[ + NEW ENTRY ]</button>
       </div>
     </div>
@@ -1254,11 +1254,11 @@ function renderSettings() {
         <div class="settings-card-title" style="color:var(--neon-pink)">⚠️ DATA</div>
         <div class="settings-row">
           <div><div class="settings-label">Export backup</div></div>
-          <button class="btn-neon" style="font-size:10px;white-space:nowrap" onclick="exportData()">[ ↓ EXPORT ]</button>
+          <button class="btn-neon" style="font-size:12px;white-space:nowrap" onclick="exportData()">[ ↓ EXPORT ]</button>
         </div>
         <div class="settings-row">
           <div><div class="settings-label" style="color:var(--neon-pink)">Reset all data</div></div>
-          <button class="btn-neon" style="font-size:10px;border-color:var(--neon-pink);color:var(--neon-pink);white-space:nowrap"
+          <button class="btn-neon" style="font-size:12px;border-color:var(--neon-pink);color:var(--neon-pink);white-space:nowrap"
             onclick="if(confirm('Delete ALL data? This cannot be undone.')) { localStorage.removeItem('devjourney_v4'); location.reload(); }">
             [ RESET ]
           </button>
@@ -1404,7 +1404,7 @@ function renderProfile() {
               <div class="radar-legend-item">
                 <div class="radar-legend-dot" style="background:${s.color};box-shadow:0 0 6px ${s.color}"></div>
                 <span class="radar-legend-label">${s.label}</span>
-                <span class="radar-legend-val" style="color:${s.color}">${s.val}%</span>
+                <span class="radar-legend-val">${s.val}%</span>
               </div>`).join('')}
           </div>
         </div>
@@ -1416,7 +1416,7 @@ function renderProfile() {
           <div class="radar-weights-grid">
             ${statVals.map(s => `
               <div class="radar-weight-row">
-                <div class="radar-weight-label" style="color:${s.color}">${s.label}</div>
+                <div class="radar-weight-label"><i class="badge-dot" style="background:${s.color}"></i>${s.label}</div>
                 <div class="radar-weight-bar-wrap">
                   <input type="range" min="0" max="2" step="0.1"
                     value="${s.weight}"
@@ -1425,7 +1425,7 @@ function renderProfile() {
                     oninput="updateProfileWeight('${s.key}',this.value);document.getElementById('pw-val-${s.key}').textContent=parseFloat(this.value).toFixed(1)+'x'">
                 </div>
                 <span class="radar-weight-val" id="pw-val-${s.key}">${s.weight.toFixed(1)}x</span>
-                <span class="radar-auto-val" style="color:${s.color}" title="auto-calculated">${s.auto}%</span>
+                <span class="radar-auto-val" title="auto-calculated">${s.auto}%</span>
               </div>`).join('')}
           </div>
           <div style="display:flex;gap:8px;margin-top:14px">
