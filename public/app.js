@@ -88,6 +88,7 @@ function addLog() {
   DB.logs[key].push({ text, tag, ts: Date.now() });
   addXP(5, 'logged activity');
   saveData();
+  if (typeof claimQuestBonus === 'function') claimQuestBonus();
   renderHome();
 }
 
@@ -105,6 +106,7 @@ function changeSolved(catId, delta) {
   cat.solved = Math.max(0, Math.min(cat.total, cat.solved + delta));
   if (delta > 0) addXP(10, 'solved DSA problem');
   saveData(); renderDSA();
+  if (typeof claimQuestBonus === 'function') claimQuestBonus();
 }
 
 function moveNeet(idx, dir) {
@@ -193,6 +195,7 @@ function deleteBook(bi) {
 function updateBookPages(bi, val) {
   DB.books[bi].read = Math.min(parseInt(val) || 0, DB.books[bi].total);
   saveData();
+  if (typeof claimQuestBonus === 'function') claimQuestBonus();
 }
 
 function addBookBranch(bi) {
@@ -294,6 +297,7 @@ function toggleLearnItem(pi, ii, val) {
   DB.learning[pi].items[ii].done = val;
   if (val) addXP(15, 'completed learning topic');
   saveData();
+  if (typeof claimQuestBonus === 'function') claimQuestBonus();
 }
 
 function moveLearnItem(pi, ii, dir) {

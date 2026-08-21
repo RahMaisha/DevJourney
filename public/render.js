@@ -30,6 +30,8 @@ function renderHome() {
   document.getElementById('tab-home').innerHTML = `
     ${renderPageBanner('DEV//JOURNEY')}
 
+    ${renderQuestBoard()}
+
     <div class="stats-grid">
       <div class="stat-card stat-purple">
         <div class="stat-label">NEETCODE</div>
@@ -1198,6 +1200,36 @@ function renderSettings() {
 
     <div class="settings-grid">
       <div class="settings-card">
+        <div class="settings-card-title">🎨 APPEARANCE</div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-label">Theme</div>
+            <div class="settings-hint">System follows your device.</div>
+          </div>
+          <div class="theme-seg">
+            ${['system','light','dark'].map(t => `
+              <button class="theme-seg-btn ${currentTheme() === t ? 'is-on' : ''}"
+                      onclick="setTheme('${t}')">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="settings-row" style="align-items:flex-start;flex-direction:column;gap:10px">
+          <div>
+            <div class="settings-label">Palette</div>
+            <div class="settings-hint">Each works in light and dark.</div>
+          </div>
+          <div class="pal-grid">
+            ${PALETTES_UI.map(p => `
+              <button class="pal-btn ${currentPalette() === p.id ? 'is-on' : ''}" onclick="setPalette('${p.id}')">
+                <span class="pal-swatch" style="background:linear-gradient(135deg,${p.from} 0%,${p.mid} 55%,${p.to} 100%)">
+                  <span class="pal-dot" style="background:${p.accent}"></span>
+                </span>
+                <span class="pal-label">${escHtml(p.name)}${currentPalette() === p.id ? ' ✓' : ''}</span>
+              </button>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-card">
         <div class="settings-card-title">👤 PROFILE</div>
         <div class="settings-row">
           <div>
@@ -1339,6 +1371,11 @@ function renderProfile() {
 
   document.getElementById('tab-profile').innerHTML = `
     ${renderPageBanner('CHARACTER SHEET')}
+
+    <div class="card" style="margin-bottom:20px">
+      <div class="section-label">// RUNES</div>
+      ${renderRunes()}
+    </div>
     <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
       <button class="btn-neon" onclick="switchTab('home')">← Back to Home</button>
     </div>
@@ -1536,4 +1573,75 @@ function drawRadar(statVals, canvasId) {
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
+}
+
+// ── QUEST BOARD ──────────────────────────────────────────────────────────────
+// The one change that alters how the app feels: it stops asking "what did you
+// do?" and starts saying "do this". Reads only data that already exists.
+
+function renderQuestBoard() {
+  const qs   = dailyQuests();
+  const v    = vigil();
+  const done = qs.filter(q => q.have >= q.need).length;
+
+  return `
+    <div class="quest-board">
+      <div class="qb-head">
+        <div class="qb-title">
+          <span class="qb-title-main">Today's quests</span>
+          <span class="qb-title-sub">${done} of ${qs.length} complete</span>
+        </div>
+        <div class="qb-vigil" title="Miss a day and you spend a heart, not the vigil">
+          <span class="qb-vigil-days">${v.days}<span class="qb-vigil-unit">d</span></span>
+          <span class="qb-vigil-label">vigil</span>
+          <span class="qb-hearts">${renderHearts(v.grace)}</span>
+        </div>
+      </div>
+
+      <div class="qb-list">
+        ${qs.map(renderQuestRow).join('')}
+      </div>
+
+      ${done === qs.length
+        ? `<div class="qb-cleared">All quests cleared${DB.questBonus && DB.questBonus[today()] ? ' — bonus claimed' : ''}</div>`
+        : ''}
+    </div>`;
+}
+
+function renderQuestRow(q) {
+  const complete = q.have >= q.need;
+  const p = Math.round(Math.min(q.have, q.need) / q.need * 100);
+  return `
+    <div class="quest-row ${complete ? 'quest-row-done' : ''}">
+      <span class="quest-icon">${complete ? '✓' : q.icon}</span>
+      <span class="quest-body">
+        <span class="quest-name">${escHtml(q.name)}</span>
+        <span class="quest-sub">${complete ? 'Complete' : escHtml(q.sub)}</span>
+      </span>
+      <span class="quest-side">
+        <span class="quest-xp">${complete ? '✓ ' : '+'}${q.xp} XP</span>
+        <span class="quest-count">${q.have} / ${q.need}</span>
+        <span class="quest-bar"><span class="quest-bar-fill" style="width:${p}%"></span></span>
+      </span>
+    </div>`;
+}
+
+function renderHearts(grace) {
+  let out = '';
+  for (let i = 0; i < 3; i++) out += `<i class="qb-heart${i < grace ? '' : ' qb-heart-empty'}"></i>`;
+  return out;
+}
+
+// ── RUNES ────────────────────────────────────────────────────────────────────
+
+function renderRunes() {
+  return `
+    <div class="rune-grid">
+      ${runes().map(r => `
+        <div class="rune ${r.got ? '' : 'rune-locked'}" title="${escHtml(r.name)} — ${escHtml(r.label)}">
+          <div class="rune-face">${r.got ? r.icon : '?'}</div>
+          <span class="rune-name">${escHtml(r.name)}</span>
+          <span class="rune-req">${escHtml(r.label)}</span>
+        </div>`).join('')}
+    </div>`;
 }

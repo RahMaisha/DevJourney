@@ -181,3 +181,59 @@ function runes() {
     });
   });
 }
+
+// ── THEME ────────────────────────────────────────────────────────────────────
+// Three states: an explicit choice, or nothing stamped and the OS decides.
+
+const PALETTES_UI = [
+  { id:'forest',    name:'Forest',        from:'#2F5D45', mid:'#27564F', to:'#1F4A54', accent:'#2F5D45' },
+  { id:'starry',    name:'Starry Night',  from:'#16294F', mid:'#22467F', to:'#2E6BA8', accent:'#27488C' },
+  { id:'sunflower', name:'Sunflowers',    from:'#B8860B', mid:'#D6A526', to:'#A9C46B', accent:'#7A5A0A' },
+  { id:'riviera',   name:'Riviera Dusk',  from:'#443A85', mid:'#6B5BA8', to:'#8A5636', accent:'#56479A' },
+  { id:'emerald',   name:'Emerald Night', from:'#0A3A34', mid:'#12564C', to:'#775B12', accent:'#0D5B4D' },
+  { id:'canopy',    name:'Canopy',        from:'#2A4820', mid:'#3F6B34', to:'#2E5983', accent:'#3B6A29' },
+  { id:'quest',     name:'Quest',         from:'#412A14', mid:'#63432A', to:'#8A6135', accent:'#F2C14E' },
+];
+
+function currentTheme() {
+  try {
+    const t = localStorage.getItem('dj_theme');
+    return (t === 'light' || t === 'dark') ? t : 'system';
+  } catch (e) { return 'system'; }
+}
+
+function currentPalette() {
+  try { return localStorage.getItem('dj_palette') || 'forest'; }
+  catch (e) { return 'forest'; }
+}
+
+function syncThemeColor() {
+  const meta = document.getElementById('meta-theme');
+  if (!meta) return;
+  const g = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim();
+  if (g) meta.setAttribute('content', g);
+}
+
+function setTheme(choice) {
+  try {
+    if (choice === 'system') localStorage.removeItem('dj_theme');
+    else localStorage.setItem('dj_theme', choice);
+  } catch (e) {}
+  if (choice === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = choice;
+  syncThemeColor();
+  if (typeof renderSettings === 'function') renderSettings();
+}
+
+function setPalette(id) {
+  try {
+    if (id === 'forest') localStorage.removeItem('dj_palette');
+    else localStorage.setItem('dj_palette', id);
+  } catch (e) {}
+  if (id === 'forest') delete document.documentElement.dataset.palette;
+  else document.documentElement.dataset.palette = id;
+  syncThemeColor();
+  if (typeof renderSettings === 'function') renderSettings();
+}
+
+syncThemeColor();

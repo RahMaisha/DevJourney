@@ -2453,3 +2453,150 @@ nav {
 .badge { color: var(--ink-2); display: inline-flex; align-items: center; }
 .radar-legend-val, .radar-auto-val { color: var(--ink-2); }
 .radar-weight-label { color: var(--ink-2); display: flex; align-items: center; }
+
+/* ═══ QUEST BOARD ═══════════════════════════════════════════════════════════
+   Sits at the top of Home, above the stats. Answers "what should I do?" so
+   the daily habit does not depend on remembering what to record. */
+
+.quest-board {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius2);
+  padding: var(--pad-card);
+  margin-bottom: 20px;
+}
+
+.qb-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.qb-title { display: flex; flex-direction: column; gap: 2px; }
+.qb-title-main { font-family: var(--font-title); font-size: 22px; color: var(--ink); letter-spacing: .02em; }
+.qb-title-sub  { font-size: 13px; color: var(--muted); }
+
+.qb-vigil { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.qb-vigil-days {
+  font-family: var(--font-title);
+  font-size: 26px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.qb-vigil-unit  { font-size: 15px; color: var(--muted); }
+.qb-vigil-label { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.qb-hearts { display: inline-flex; gap: 4px; margin-left: 4px; }
+.qb-heart {
+  width: 13px; height: 13px;
+  background: var(--danger);
+  clip-path: polygon(30% 0, 50% 18%, 70% 0, 100% 28%, 50% 100%, 0 28%);
+}
+.qb-heart-empty { background: var(--rule-strong); }
+
+.qb-list { display: flex; flex-direction: column; gap: 10px; }
+
+.quest-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 44px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+}
+.quest-row-done { border-left-color: var(--accent); background: var(--accent-soft); }
+
+.quest-icon {
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  font-size: 17px;
+}
+.quest-row-done .quest-icon { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+.quest-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.quest-name { font-size: 16px; font-weight: 600; color: var(--ink); }
+.quest-sub  { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.quest-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; width: 100px; flex-shrink: 0; }
+.quest-xp    { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--accent); }
+.quest-count { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.quest-bar   { width: 100%; height: 4px; border-radius: 99px; background: var(--rule); overflow: hidden; }
+.quest-bar-fill { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .2s ease; }
+
+.qb-cleared {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .quest-side { width: 76px; }
+  .quest-row  { gap: 10px; padding: 10px; }
+}
+
+/* ═══ RUNES ═════════════════════════════════════════════════════════════════
+   A locked rune always states its condition and progress. */
+
+.rune-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+.rune {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 12px 8px; text-align: center;
+  background: var(--surface-sunken);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.rune-face {
+  width: 46px; height: 46px;
+  display: grid; place-items: center;
+  font-size: 22px;
+  color: var(--accent-ink);
+  background: var(--accent);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.rune-locked .rune-face {
+  background: var(--surface-sunken);
+  color: var(--muted);                 /* --faint on --rule measured 4.03-4.39 */
+  box-shadow: inset 0 0 0 2px var(--rule-strong);
+}
+.rune-name { font-size: 12px; font-weight: 600; color: var(--ink-2); line-height: 1.3; }
+.rune-req  { font-family: var(--font-mono); font-size: 12px; color: var(--muted); line-height: 1.3; }
+.rune-locked .rune-name, .rune-locked .rune-req { color: var(--faint); }
+
+/* ═══ APPEARANCE CONTROLS (Settings) ════════════════════════════════════════ */
+
+.theme-seg { display: inline-flex; gap: 3px; padding: 3px; background: var(--surface-sunken); border-radius: var(--radius); }
+.theme-seg-btn {
+  min-height: 36px; padding: 0 14px;
+  border: none; border-radius: var(--radius);
+  background: transparent; color: var(--muted);
+  font-family: var(--font-body); font-size: 13px; font-weight: 600;
+  cursor: pointer;
+}
+.theme-seg-btn.is-on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+
+.pal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 10px; width: 100%; }
+.pal-btn {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px; min-height: 44px;
+  background: var(--surface); color: inherit; font: inherit;
+  border: 2px solid var(--rule); border-radius: var(--radius);
+  cursor: pointer; text-align: left;
+}
+.pal-btn.is-on { border-color: var(--accent); }
+.pal-swatch { position: relative; height: 40px; border-radius: var(--radius); overflow: hidden; }
+.pal-dot { position: absolute; right: 5px; bottom: 5px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .85); }
+.pal-label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.settings-hint { font-size: 12px; color: var(--muted); }
