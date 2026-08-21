@@ -413,6 +413,85 @@
   --banner-to: #8A6135;
 }
 
+/* ── CYBERPUNK ─────────────────────────────────────────── */
+:root[data-palette="cyber"] {
+  --ground: #F7F4FF;
+  --surface: #FFFFFF;
+  --surface-sunken: #EEE9FB;
+  --surface-hover: #F3EFFD;
+  --ink: #1A0F2E;
+  --ink-2: #3D2A5C;
+  --muted: #5E4785;
+  --faint: #61498A;
+  --rule: #E2DAF5;
+  --rule-strong: #C9BCE8;
+  --accent: #7226BE;
+  --accent-hover: #5C1E99;
+  --accent-soft: #EDE2FB;
+  --accent-ink: #FFFFFF;
+  --warn: #7A5A0E;
+  --warn-soft: #F6EFD9;
+  --danger: #AD1655;
+  --danger-soft: #FBE3EC;
+  --info: #0A6070;
+  --info-soft: #DDEFF3;
+  --banner-from: #3B1170;
+  --banner-mid: #2B2A8C;
+  --banner-to: #0E4A5C;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="cyber"]:not([data-theme="light"]) {
+    --ground: #0A0618;
+    --surface: #180E33;
+    --surface-sunken: #120A28;
+    --surface-hover: #20143F;
+    --ink: #F2EEFF;
+    --ink-2: #E8E0FF;
+    --muted: #B8AADA;
+    --faint: #B0A2D2;
+    --rule: #2E2050;
+    --rule-strong: #4A3573;
+    --accent: #C96FFF;
+    --accent-hover: #D992FF;
+    --accent-soft: #2A1547;
+    --accent-ink: #170830;
+    --warn: #FFE44D;
+    --warn-soft: #302810;
+    --danger: #FF4D8D;
+    --danger-soft: #3A1428;
+    --info: #00EEFF;
+    --info-soft: #08272E;
+    --banner-from: #3B1170;
+    --banner-mid: #2B2A8C;
+    --banner-to: #0E4A5C;
+  }
+}
+:root[data-palette="cyber"][data-theme="dark"] {
+  --ground: #0A0618;
+  --surface: #180E33;
+  --surface-sunken: #120A28;
+  --surface-hover: #20143F;
+  --ink: #F2EEFF;
+  --ink-2: #E8E0FF;
+  --muted: #B8AADA;
+  --faint: #B0A2D2;
+  --rule: #2E2050;
+  --rule-strong: #4A3573;
+  --accent: #C96FFF;
+  --accent-hover: #D992FF;
+  --accent-soft: #2A1547;
+  --accent-ink: #170830;
+  --warn: #FFE44D;
+  --warn-soft: #302810;
+  --danger: #FF4D8D;
+  --danger-soft: #3A1428;
+  --info: #00EEFF;
+  --info-soft: #08272E;
+  --banner-from: #3B1170;
+  --banner-mid: #2B2A8C;
+  --banner-to: #0E4A5C;
+}
+
 /* ── CANOPY ─────────────────────────────────────────── */
 :root[data-palette="canopy"] {
   --ground: #F6F9F1;

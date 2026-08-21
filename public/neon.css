@@ -1,0 +1,141 @@
+/* ============================================================================
+   NEON — the original DevJourney look, restored
+   ----------------------------------------------------------------------------
+   Everything here is scoped to :root[data-palette="cyber"], so picking the
+   Cyberpunk palette brings the glow back and every other palette stays flat.
+
+   It also honours the two toggles the app already had:
+     Settings → Neon borders  ->  body.no-neon-borders
+     Settings → Animations    ->  body.no-animations
+
+   The reason the glow was removed the first time still stands: applied to
+   everything at once it lowers contrast and flattens hierarchy. So here it is
+   spent deliberately — on headings, section labels, stat numbers, the active
+   nav item and card edges — and not on body copy, which stays clean and
+   readable at the same ratios every other palette meets.
+   ========================================================================== */
+
+/* ── GLOW ────────────────────────────────────────────────────────────────── */
+
+:root[data-palette="cyber"] .page-title {
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--accent) 55%, transparent));
+}
+
+:root[data-palette="cyber"] .section-label,
+:root[data-palette="cyber"] .brand-name {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--info) 60%, transparent);
+}
+
+:root[data-palette="cyber"] .stat-value,
+:root[data-palette="cyber"] .qb-vigil-days {
+  text-shadow: 0 0 16px color-mix(in srgb, currentColor 45%, transparent);
+}
+
+:root[data-palette="cyber"] .nav-btn.active {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--info) 60%, transparent);
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--info) 12%, transparent);
+}
+
+:root[data-palette="cyber"] .badge-dot,
+:root[data-palette="cyber"] .qb-heart {
+  box-shadow: 0 0 6px currentColor;
+}
+
+/* ── CARD EDGES ──────────────────────────────────────────────────────────── */
+
+:root[data-palette="cyber"] .card,
+:root[data-palette="cyber"] .stat-card,
+:root[data-palette="cyber"] .quest-board,
+:root[data-palette="cyber"] .calendar-wrap,
+:root[data-palette="cyber"] .recent-logs {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--rule));
+  box-shadow:
+    0 0 22px color-mix(in srgb, var(--accent) 10%, transparent),
+    0 8px 28px rgb(0 0 0 / 0.45);
+}
+
+:root[data-palette="cyber"] .card:hover,
+:root[data-palette="cyber"] .stat-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--rule));
+  box-shadow:
+    0 0 30px color-mix(in srgb, var(--accent) 20%, transparent),
+    0 14px 40px rgb(0 0 0 / 0.5);
+}
+
+/* ── ANIMATED BORDER ─────────────────────────────────────────────────────── */
+/* The spinning conic gradient from the original. It runs only under this
+   palette, only when Animations is on, and never when the OS asks for
+   reduced motion — the three guards it did not have before. */
+
+@property --neon-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes neon-spin { to { --neon-angle: 360deg; } }
+
+:root[data-palette="cyber"] body:not(.no-neon-borders) .card,
+:root[data-palette="cyber"] body:not(.no-neon-borders) .stat-card,
+:root[data-palette="cyber"] body:not(.no-neon-borders) .quest-board {
+  position: relative;
+}
+
+:root[data-palette="cyber"] body:not(.no-neon-borders) .card::after,
+:root[data-palette="cyber"] body:not(.no-neon-borders) .stat-card::after,
+:root[data-palette="cyber"] body:not(.no-neon-borders) .quest-board::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--neon-angle),
+    var(--accent) 0%,
+    var(--info)   25%,
+    var(--danger) 50%,
+    var(--accent) 75%,
+    var(--info)   100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  opacity: 0.38;
+  pointer-events: none;
+  z-index: 0;
+}
+
+:root[data-palette="cyber"] body:not(.no-neon-borders):not(.no-animations) .card::after,
+:root[data-palette="cyber"] body:not(.no-neon-borders):not(.no-animations) .stat-card::after,
+:root[data-palette="cyber"] body:not(.no-neon-borders):not(.no-animations) .quest-board::after {
+  animation: neon-spin 6s linear infinite;
+}
+
+:root[data-palette="cyber"] .card:hover::after,
+:root[data-palette="cyber"] .stat-card:hover::after { opacity: 0.75; }
+
+/* Keep content above the border layer. */
+:root[data-palette="cyber"] .card > *,
+:root[data-palette="cyber"] .stat-card > *,
+:root[data-palette="cyber"] .quest-board > * { position: relative; z-index: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-palette="cyber"] .card::after,
+  :root[data-palette="cyber"] .stat-card::after,
+  :root[data-palette="cyber"] .quest-board::after { animation: none; }
+}
+
+/* ── SCANLINE ────────────────────────────────────────────────────────────── */
+/* A very faint CRT rake. Off when Animations is off. */
+
+:root[data-palette="cyber"] body:not(.no-animations)::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.35;
+  background: repeating-linear-gradient(
+    0deg,
+    rgb(0 0 0 / 0.16) 0 1px,
+    transparent 1px 3px);
+}

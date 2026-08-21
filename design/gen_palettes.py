@@ -144,6 +144,31 @@ PALETTES = {
             b_from='#412A14', b_mid='#63432A', b_to='#8A6135',
         ),
     },
+    'cyber': {
+        'label': 'Cyberpunk',
+        # The original DevJourney palette, recovered from main. Dark is the
+        # real one; light is a credible daylight counterpart so the theme
+        # switch still works.
+        'light': dict(
+            ground='#F7F4FF', surface='#FFFFFF', sunken='#EEE9FB', hover='#F3EFFD',
+            ink='#1A0F2E', ink2='#3D2A5C', muted='#5E4785', faint='#61498A',
+            rule='#E2DAF5', rule_strong='#C9BCE8',
+            accent='#7226BE', accent_hover='#5C1E99', accent_soft='#EDE2FB', accent_ink='#FFFFFF',
+            warn='#7A5A0E', warn_soft='#F6EFD9', danger='#AD1655', danger_soft='#FBE3EC',
+            info='#0A6070', info_soft='#DDEFF3',
+            b_from='#3B1170', b_mid='#2B2A8C', b_to='#0E4A5C',
+        ),
+        'dark': dict(
+            ground='#0A0618', surface='#180E33', sunken='#120A28', hover='#20143F',
+            ink='#F2EEFF', ink2='#E8E0FF', muted='#B8AADA', faint='#B0A2D2',
+            rule='#2E2050', rule_strong='#4A3573',
+            accent='#C96FFF', accent_hover='#D992FF', accent_soft='#2A1547', accent_ink='#170830',
+            warn='#FFE44D', warn_soft='#302810', danger='#FF4D8D', danger_soft='#3A1428',
+            info='#00EEFF', info_soft='#08272E',
+            b_from='#3B1170', b_mid='#2B2A8C', b_to='#0E4A5C',
+        ),
+    },
+
     'canopy': {
         'label': 'Canopy',
         'light': dict(

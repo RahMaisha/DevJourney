@@ -8,6 +8,7 @@ const SHELL = [
   './palettes.css',
   './components.css',
   './app.css',
+  './neon.css',
   './quest-skin.css',
   './fonts/pixelify-latin.woff2',
   './fonts/silkscreen-400-latin.woff2',

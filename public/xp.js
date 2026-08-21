@@ -186,6 +186,7 @@ function runes() {
 // Three states: an explicit choice, or nothing stamped and the OS decides.
 
 const PALETTES_UI = [
+  { id:'cyber',     name:'Cyberpunk',     from:'#3B1170', mid:'#2B2A8C', to:'#0E4A5C', accent:'#C96FFF' },
   { id:'forest',    name:'Forest',        from:'#2F5D45', mid:'#27564F', to:'#1F4A54', accent:'#2F5D45' },
   { id:'starry',    name:'Starry Night',  from:'#16294F', mid:'#22467F', to:'#2E6BA8', accent:'#27488C' },
   { id:'sunflower', name:'Sunflowers',    from:'#B8860B', mid:'#D6A526', to:'#A9C46B', accent:'#7A5A0A' },
