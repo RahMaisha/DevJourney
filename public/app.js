@@ -1080,9 +1080,10 @@ function guildBoot() {
       && typeof sbCaptureRedirect === 'function' && sbCaptureRedirect()) {
     guildToast('Signed in');
   }
+  renderAuthStrip();
   if (GuildAPI.refresh) {
     Promise.resolve(GuildAPI.refresh())
-      .then(function () { if (currentTab === 'guild') renderGuild(); })
+      .then(function () { renderAuthStrip(); if (currentTab === 'guild') renderGuild(); })
       .catch(function (e) { console.warn('Guild refresh failed', e); });
   }
 }
@@ -1157,7 +1158,7 @@ function guildSendLink() {
 function guildSignOut() {
   Promise.resolve(sbSignOut())
     .then(() => GuildAPI.refresh())
-    .then(() => { renderGuild(); guildToast('Signed out'); });
+    .then(() => { renderGuild(); renderAuthStrip(); guildToast('Signed out'); });
 }
 
 function guildSaveProfile() {
@@ -1165,7 +1166,7 @@ function guildSaveProfile() {
   if (!name) { guildToast('Pick a name first'); return; }
   const cf = ((document.getElementById('g-cf') || {}).value || '').trim();
   Promise.resolve(GuildAPI.saveProfile({ name, cf }))
-    .then(() => { closeModalDirect(); renderGuild(); guildToast('Saved'); })
+    .then(() => { closeModalDirect(); renderGuild(); renderAuthStrip(); guildToast('Saved'); })
     .catch(err => guildToast(err.message));
 }
 
@@ -1190,7 +1191,7 @@ function guildJoin() {
   const code = ((document.getElementById('g-code') || {}).value || '').trim();
   Promise.resolve(GuildAPI.joinSquad(code)).then(res => {
     if (res && res.ok === false) { guildToast(res.error); return; }
-    renderGuild(); guildToast('Joined');
+    renderGuild(); renderAuthStrip(); guildToast('Joined');
   }).catch(err => guildToast(err.message));
 }
 
@@ -1216,4 +1217,88 @@ function guildCopyCode(code) {
 // Solving in DSA feeds the guild board — no second place to enter anything.
 function guildPushProgress() {
   if (GuildAPI.pushSolved) Promise.resolve(GuildAPI.pushSolved(doneToday().problems)).catch(function () {});
+}
+
+// ── GUILD DASHBOARD ACTIONS ───────────────────────────────────────────────────
+
+function guildSetView(v) { window._guildView = v; renderGuild(); }
+
+function guildAddGoal(period) {
+  const inp = document.getElementById('goal-' + period);
+  const text = inp && inp.value.trim();
+  if (!text) { guildToast('Type a goal first'); return; }
+  Promise.resolve(GuildAPI.addGoal(period, text))
+    .then(() => renderGuild())
+    .catch(err => guildToast(err.message));
+}
+function guildToggleGoal(id, done) {
+  Promise.resolve(GuildAPI.toggleGoal(id, done)).then(() => renderGuild()).catch(e => guildToast(e.message));
+}
+function guildRemoveGoal(id) {
+  Promise.resolve(GuildAPI.removeGoal(id)).then(() => renderGuild()).catch(e => guildToast(e.message));
+}
+
+function guildAddSolve() {
+  openModal('LOG A PROBLEM', `
+    <label>Problem title</label>
+    <input type="text" id="sv-title" class="cp-input" placeholder="e.g. Two Sum" maxlength="160">
+    <label>Difficulty</label>
+    <select id="sv-diff" class="cp-select">
+      <option value="easy">Easy</option>
+      <option value="medium" selected>Medium</option>
+      <option value="hard">Hard</option>
+    </select>
+    <label>Topic (optional)</label>
+    <input type="text" id="sv-topic" class="cp-input" placeholder="e.g. Arrays, Graphs, DP" maxlength="40">
+    <label>Link (optional)</label>
+    <input type="url" id="sv-url" class="cp-input" placeholder="https://leetcode.com/problems/...">`,
+    () => {
+      const title = mVal('sv-title');
+      if (!title) { guildToast('Give it a title'); return; }
+      Promise.resolve(GuildAPI.addSolve({
+        title, difficulty: mVal('sv-diff') || 'medium',
+        topic: mVal('sv-topic'), url: mVal('sv-url'),
+      })).then(res => {
+        if (res && res.ok === false) { guildToast(res.error); return; }
+        closeModalDirect(); renderGuild(); guildToast('Logged +1');
+      }).catch(err => guildToast(err.message));
+    }, 'ADD');
+}
+function guildRemoveSolve(id) {
+  Promise.resolve(GuildAPI.removeSolve(id)).then(() => renderGuild()).catch(e => guildToast(e.message));
+}
+
+function guildAddResource() {
+  const title  = (document.getElementById('res-title')  || {}).value || '';
+  const answer = (document.getElementById('res-answer') || {}).value || '';
+  const url    = (document.getElementById('res-url')    || {}).value || '';
+  if (!title.trim()) { guildToast('Add a question or topic first'); return; }
+  Promise.resolve(GuildAPI.addResource({ title, answer, url }))
+    .then(() => renderGuild())
+    .catch(err => guildToast(err.message));
+}
+function guildRemoveResource(id) {
+  Promise.resolve(GuildAPI.removeResource(id)).then(() => renderGuild()).catch(e => guildToast(e.message));
+}
+
+// ── APP-WIDE AUTH STRIP ───────────────────────────────────────────────────────
+// A persistent identity in the sidebar, visible from every tab. Personal
+// tracking still works signed-out; signing in only powers the shared Guild.
+
+function renderAuthStrip() {
+  const el = document.getElementById('auth-strip');
+  if (!el) return;
+  const signedIn = GuildAPI.signedIn && GuildAPI.signedIn();
+  const me = GuildAPI.profile && GuildAPI.profile();
+  if (signedIn && me && me.name) {
+    el.innerHTML = `
+      <div class="auth-me" onclick="switchTab('guild')" title="Open Guild">
+        <div class="avatar avatar-sm">${escHtml(initialsOf(me.name))}</div>
+        <span class="auth-name">${escHtml(me.name)}</span>
+      </div>`;
+  } else if (guildIsLocal && guildIsLocal()) {
+    el.innerHTML = `<button class="auth-signin" onclick="switchTab('guild')">Set up profile</button>`;
+  } else {
+    el.innerHTML = `<button class="auth-signin" onclick="switchTab('guild')">Sign in</button>`;
+  }
 }

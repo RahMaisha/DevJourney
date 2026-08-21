@@ -138,15 +138,20 @@ async function sbRpc(fn, args) {
 const SupabaseGuild = {
   kind: 'supabase',
 
-  _cache: { profile: null, squad: null, board: [], feed: [], target: 3 },
+  _cache: { profile: null, squad: null, board: [], feed: [], target: 3,
+            members: [], goals: { week: [], month: [] }, resources: [] },
 
   signedIn() { return Boolean(sbLoadSession()); },
 
-  profile()  { return this._cache.profile; },
-  squad()    { return this._cache.squad; },
-  myTarget() { return this._cache.target || 3; },
-  boardRows(){ return this._cache.board; },
-  feedItems(){ return this._cache.feed; },
+  profile()   { return this._cache.profile; },
+  squad()     { return this._cache.squad; },
+  myTarget()  { return this._cache.target || 3; },
+  boardRows() { return this._cache.board; },
+  feedItems() { return this._cache.feed; },
+  members()   { return this._cache.members; },
+  goals()     { return this._cache.goals; },
+  resources() { return this._cache.resources; },
+  myId()      { return this._cache.profile && this._cache.profile.id; },
 
   async refresh() {
     const uid = await sbUserId();
@@ -163,7 +168,12 @@ const SupabaseGuild = {
     const g = mem && mem[0] && mem[0].guilds;
     this._cache.squad = g ? { id: g.id, name: g.name, code: g.invite_code } : null;
 
-    if (!g) { this._cache.board = []; this._cache.feed = []; return; }
+    if (!g) {
+      this._cache.board = []; this._cache.feed = [];
+      this._cache.members = []; this._cache.goals = { week: [], month: [] };
+      this._cache.resources = [];
+      return;
+    }
 
     const today = todayStr();
     const mine = await sbRest(
@@ -186,6 +196,46 @@ const SupabaseGuild = {
         text: r.hit ? `hit today's target of ${r.target}` : `solved ${r.solved}`,
         mins: r.finishedAt ? Math.max(1, Math.round((Date.now() - r.finishedAt) / 60000)) : 0,
       }));
+
+    await this._loadDashboard(g.id, uid);
+  },
+
+  // Members (one column each), everyone's solved problems this week, the shared
+  // goals, and the resource bank — everything the dashboard renders from.
+  async _loadDashboard(guildId, uid) {
+    const wk = weekStartStr();
+
+    const mem = await sbRest(
+      `guild_members?guild_id=eq.${guildId}` +
+      `&select=profile_id,joined_at,profiles(id,display_name,cf_handle,cf_rating)` +
+      `&order=joined_at.asc`);
+
+    const solves = await sbRest(
+      `solved_problems?guild_id=eq.${guildId}&solved_on=gte.${wk}` +
+      `&select=*&order=solved_on.desc`) || [];
+
+    const byMember = {};
+    solves.forEach(s => { (byMember[s.profile_id] = byMember[s.profile_id] || []).push(s); });
+
+    this._cache.members = (mem || []).map(m => {
+      const pr = m.profiles || {};
+      return {
+        id: pr.id, name: pr.display_name || 'Member',
+        cf: pr.cf_handle || '', rating: pr.cf_rating,
+        me: pr.id === uid,
+        solves: byMember[pr.id] || [],
+      };
+    });
+
+    const goals = await sbRest(
+      `guild_goals?guild_id=eq.${guildId}&select=*&order=created_at.asc`) || [];
+    this._cache.goals = {
+      week:  goals.filter(g => g.period === 'week'),
+      month: goals.filter(g => g.period === 'month'),
+    };
+
+    this._cache.resources = await sbRest(
+      `resources?guild_id=eq.${guildId}&select=*&order=created_at.desc`) || [];
   },
 
   async saveProfile(patch) {
@@ -197,6 +247,58 @@ const SupabaseGuild = {
     await sbRest(`profiles?id=eq.${uid}`, { method: 'PATCH', body });
     await this.refresh();
     return this._cache.profile;
+  },
+
+  // ── Goals (shared) ──
+  async addGoal(period, text) {
+    const uid = await sbUserId(); const g = this._cache.squad;
+    if (!uid || !g || !text.trim()) return;
+    await sbRest('guild_goals', { method: 'POST', prefer: 'return=minimal',
+      body: { guild_id: g.id, period, text: text.trim(), created_by: uid } });
+    await this.refresh();
+  },
+  async toggleGoal(id, done) {
+    await sbRest(`guild_goals?id=eq.${id}`, { method: 'PATCH', prefer: 'return=minimal', body: { done } });
+    await this.refresh();
+  },
+  async removeGoal(id) {
+    await sbRest(`guild_goals?id=eq.${id}`, { method: 'DELETE', prefer: 'return=minimal' });
+    await this.refresh();
+  },
+
+  // ── Solved problems ──
+  async addSolve(p) {
+    const uid = await sbUserId(); const g = this._cache.squad;
+    if (!uid || !g || !p.title.trim()) return { ok: false, error: 'Need a title' };
+    try {
+      await sbRest('solved_problems', { method: 'POST', prefer: 'return=minimal', body: {
+        guild_id: g.id, profile_id: uid, title: p.title.trim(),
+        difficulty: p.difficulty || 'medium', topic: p.topic || null, url: p.url || null,
+      }});
+      await this.refresh();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: /duplicate|unique/i.test(e.message) ? 'Already logged that one.' : e.message };
+    }
+  },
+  async removeSolve(id) {
+    await sbRest(`solved_problems?id=eq.${id}`, { method: 'DELETE', prefer: 'return=minimal' });
+    await this.refresh();
+  },
+
+  // ── Resources ──
+  async addResource(r) {
+    const uid = await sbUserId(); const g = this._cache.squad;
+    if (!uid || !g || !r.title.trim()) return;
+    await sbRest('resources', { method: 'POST', prefer: 'return=minimal', body: {
+      guild_id: g.id, profile_id: uid, title: r.title.trim(),
+      answer: r.answer || null, url: r.url || null,
+    }});
+    await this.refresh();
+  },
+  async removeResource(id) {
+    await sbRest(`resources?id=eq.${id}`, { method: 'DELETE', prefer: 'return=minimal' });
+    await this.refresh();
   },
 
   async createSquad(name) {

@@ -1660,10 +1660,8 @@ function renderGuild() {
   const squad = GuildAPI.squad();
   if (!squad)                          { host.innerHTML = guildJoinHtml(me);  return; }
 
-  const rows   = GuildAPI.boardRows();
-  const target = GuildAPI.myTarget();
-  const solved = doneToday().problems;
-  const hit    = rows.filter(r => r.hit).length;
+  const members = GuildAPI.members();
+  const view    = window._guildView || 'board';
 
   host.innerHTML = `
     ${renderPageBanner('GUILD')}
@@ -1675,57 +1673,168 @@ function renderGuild() {
           <div class="avatar avatar-lg">${escHtml(initialsOf(me.name))}</div>
           <div>
             <div class="guild-me-name">${escHtml(squad.name)}</div>
-            <div class="guild-me-sub">${rows.length} member${rows.length === 1 ? '' : 's'} · ${hit} hit target today</div>
+            <div class="guild-me-sub">${members.length} member${members.length === 1 ? '' : 's'}
+              · week of ${escHtml(formatDate(weekStartStr()))}</div>
           </div>
         </div>
-        <button class="btn-neon" onclick="guildEditProfile()">[ EDIT PROFILE ]</button>
-      </div>
-    </div>
-
-    <div class="section-label">// YOUR TARGET TODAY</div>
-    <div class="card">
-      <div class="target-top">
-        <div>
-          <div class="target-q">Set a number you can actually hit</div>
-          <div class="target-headline">${target} problem${target === 1 ? '' : 's'}</div>
-        </div>
-        <div class="stepper">
-          <button class="stepper-btn" onclick="guildTarget(-1)" aria-label="Lower target">&minus;</button>
-          <span class="stepper-val">${target}</span>
-          <button class="stepper-btn" onclick="guildTarget(1)" aria-label="Raise target">+</button>
+        <div class="invite invite-inline">
+          <span class="invite-code">${escHtml(squad.code)}</span>
+          <button class="btn-neon" onclick="guildCopyCode('${escHtml(squad.code)}')">[ COPY ]</button>
         </div>
       </div>
-      <div class="pips">${guildPips(solved, target)}</div>
-      <div class="progress-wrap" style="margin-top:12px">
-        <div class="progress-fill" style="width:${Math.round(Math.min(solved,target)/target*100)}%;background:var(--accent)"></div>
-      </div>
-      <div class="mono-sm" style="margin-top:8px">${solved >= target
-        ? 'Target met. Hitting 2 of 2 ranks above someone who hit 3 of 5.'
-        : (target - solved) + ' more to go — solve them in DSA / Neetcode and this updates.'}</div>
     </div>
 
-    <div class="section-label">// TODAY'S BOARD</div>
-    <div class="board">${rows.map((r, i) => guildBoardRow(r, i + 1)).join('')}</div>
-    <div class="mono-sm" style="margin-top:8px">Ranked by target hit, then who finished first —
-    never raw volume or rating, so a beginner can top the board any day.</div>
-
-    <div class="section-label" style="margin-top:22px">// ACTIVITY</div>
-    <div class="card"><div class="feed">${
-      GuildAPI.feedItems().map(guildFeedItem).join('') || '<div class="empty-msg">Nothing yet today.</div>'
-    }</div></div>
-
-    <div class="section-label" style="margin-top:22px">// INVITE</div>
-    <div class="invite">
-      <span class="invite-code">${escHtml(squad.code)}</span>
-      <button class="btn-neon" onclick="guildCopyCode('${escHtml(squad.code)}')">[ COPY ]</button>
+    <div class="guild-subnav">
+      <button class="guild-subnav-btn ${view === 'board' ? 'is-on' : ''}" onclick="guildSetView('board')">Board</button>
+      <button class="guild-subnav-btn ${view === 'dsa' ? 'is-on' : ''}" onclick="guildSetView('dsa')">DSA breakdown</button>
     </div>
-    <div class="mono-sm" style="margin-top:8px">Friends join with this code.</div>
+
+    ${view === 'dsa' ? guildDsaView(members) : guildBoardView(members)}
 
     <div class="guild-actions">
+      <button class="btn-ghost" onclick="guildEditProfile()">Edit profile</button>
       <button class="btn-ghost" onclick="guildLeave()">Leave guild</button>
       ${guildIsLocal() ? '' : '<button class="btn-ghost" onclick="guildSignOut()">Sign out</button>'}
     </div>
   `;
+}
+
+// ── BOARD VIEW: goals → member columns → resources ──────────────────────────
+
+function guildBoardView(members) {
+  const goals = GuildAPI.goals();
+  const res   = GuildAPI.resources();
+  return `
+    <div class="goals-row">
+      ${guildGoalPanel('Weekly goals', 'week', goals.week)}
+      ${guildGoalPanel('Monthly goals', 'month', goals.month)}
+    </div>
+
+    <div class="section-label" style="margin-top:22px">// WHO SOLVED WHAT — THIS WEEK</div>
+    <div class="member-cols">${members.map(guildMemberColumn).join('')}</div>
+
+    <div class="section-label" style="margin-top:22px">// RESOURCES · question &amp; answer bank</div>
+    <div class="card">
+      <div class="res-add">
+        <input id="res-title" class="cp-input" placeholder="Question / topic (e.g. Why does BFS find shortest path?)">
+        <textarea id="res-answer" class="cp-textarea" placeholder="The answer, in your own words"></textarea>
+        <input id="res-url" class="cp-input" placeholder="Link (optional)">
+        <button class="btn-neon" onclick="guildAddResource()">[ ADD RESOURCE ]</button>
+      </div>
+      <div class="res-list">
+        ${res.length ? res.map(guildResourceItem).join('')
+          : '<div class="empty-msg">No resources yet — add the first question &amp; answer.</div>'}
+      </div>
+    </div>`;
+}
+
+function guildGoalPanel(title, period, list) {
+  return `
+    <div class="card goal-panel">
+      <div class="section-label" style="margin:0 0 10px">// ${title.toUpperCase()}</div>
+      <div class="goal-list">
+        ${list.length ? list.map(g => `
+          <label class="goal-item ${g.done ? 'is-done' : ''}">
+            <input type="checkbox" ${g.done ? 'checked' : ''}
+                   onchange="guildToggleGoal('${g.id}', this.checked)">
+            <span>${escHtml(g.text)}</span>
+            <button class="goal-x" onclick="guildRemoveGoal('${g.id}')" aria-label="Remove">✕</button>
+          </label>`).join('')
+          : '<div class="empty-msg">No ' + period + 'ly goals yet.</div>'}
+      </div>
+      <div class="goal-add">
+        <input id="goal-${period}" class="cp-input" placeholder="Add a shared goal…"
+               onkeydown="if(event.key==='Enter') guildAddGoal('${period}')">
+        <button class="btn-ghost-xs" onclick="guildAddGoal('${period}')">+ Add</button>
+      </div>
+    </div>`;
+}
+
+function guildMemberColumn(m) {
+  const count = m.solves.length;
+  const label = { easy: 'E', medium: 'M', hard: 'H' };
+  return `
+    <div class="member-col ${m.me ? 'member-col-me' : ''}">
+      <div class="member-head">
+        <div class="avatar">${escHtml(initialsOf(m.name))}</div>
+        <div class="member-name">${escHtml(m.name)}${m.me ? ' (you)' : ''}</div>
+        <div class="member-count">${count}</div>
+      </div>
+      ${m.me ? `<button class="col-add" onclick="guildAddSolve()">+ log a problem</button>` : ''}
+      <div class="solve-list">
+        ${count ? m.solves.map(s => `
+          <div class="solve">
+            <span class="diff diff-${s.difficulty}">${label[s.difficulty] || 'M'}</span>
+            ${s.url ? `<a class="solve-title" href="${escHtml(s.url)}" target="_blank" rel="noopener">${escHtml(s.title)}</a>`
+                    : `<span class="solve-title">${escHtml(s.title)}</span>`}
+            ${s.topic ? `<span class="solve-topic">${escHtml(s.topic)}</span>` : ''}
+            ${m.me ? `<button class="solve-x" onclick="guildRemoveSolve('${s.id}')" aria-label="Remove">✕</button>` : ''}
+          </div>`).join('')
+          : '<div class="empty-msg" style="padding:8px">Nothing yet this week.</div>'}
+      </div>
+    </div>`;
+}
+
+function guildResourceItem(r) {
+  const mine = r.profile_id === GuildAPI.myId();
+  return `
+    <div class="res-item">
+      <div class="res-q">${escHtml(r.title)}
+        ${r.url ? `<a class="res-link" href="${escHtml(r.url)}" target="_blank" rel="noopener">↗</a>` : ''}
+        ${mine ? `<button class="res-x" onclick="guildRemoveResource('${r.id}')" aria-label="Remove">✕</button>` : ''}
+      </div>
+      ${r.answer ? `<div class="res-a">${escHtml(r.answer)}</div>` : ''}
+    </div>`;
+}
+
+// ── DSA BREAKDOWN: difficulty + topic tallies derived from logged problems ──
+
+function guildDsaView(members) {
+  const totals = { easy: 0, medium: 0, hard: 0 };
+  const topics = {};
+  members.forEach(m => m.solves.forEach(s => {
+    totals[s.difficulty] = (totals[s.difficulty] || 0) + 1;
+    if (s.topic) topics[s.topic] = (topics[s.topic] || 0) + 1;
+  }));
+  const topTopics = Object.entries(topics).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  const grand = totals.easy + totals.medium + totals.hard;
+
+  return `
+    <div class="section-label">// DIFFICULTY — GUILD TOTAL (${grand} this week)</div>
+    <div class="card">
+      <div class="diff-bars">
+        ${['easy','medium','hard'].map(d => `
+          <div class="diff-bar">
+            <span class="diff-bar-label"><span class="diff diff-${d}">${d[0].toUpperCase()}</span> ${d}</span>
+            <div class="progress-wrap"><div class="progress-fill diff-fill-${d}"
+                 style="width:${grand ? Math.round(totals[d]/grand*100) : 0}%"></div></div>
+            <span class="diff-bar-n">${totals[d]}</span>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="section-label" style="margin-top:22px">// PER MEMBER</div>
+    <div class="card">
+      ${members.map(m => {
+        const t = { easy:0, medium:0, hard:0 };
+        m.solves.forEach(s => t[s.difficulty]++);
+        return `<div class="dsa-member">
+          <div class="avatar avatar-sm">${escHtml(initialsOf(m.name))}</div>
+          <span class="dsa-name">${escHtml(m.name)}${m.me ? ' (you)' : ''}</span>
+          <span class="dsa-tally"><span class="diff diff-easy">${t.easy}E</span>
+            <span class="diff diff-medium">${t.medium}M</span>
+            <span class="diff diff-hard">${t.hard}H</span></span>
+          <span class="dsa-total">${m.solves.length}</span>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="section-label" style="margin-top:22px">// TOPICS</div>
+    <div class="card">
+      ${topTopics.length ? `<div class="topic-tags">${topTopics.map(([t, n]) =>
+        `<span class="topic-tag">${escHtml(t)} <b>${n}</b></span>`).join('')}</div>`
+        : '<div class="empty-msg">Tag your problems with a topic to see this fill in.</div>'}
+    </div>`;
 }
 
 function guildLocalNotice() {

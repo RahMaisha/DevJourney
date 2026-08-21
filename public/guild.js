@@ -24,6 +24,15 @@ function tintFor(seed) {
   return AVATAR_TINTS[h % AVATAR_TINTS.length];
 }
 
+// Monday of the current local week, as YYYY-MM-DD. The dashboard shows "this
+// week", and the shared weekly goals reset on the same boundary.
+function weekStartStr() {
+  const d = new Date();
+  const dow = (d.getDay() + 6) % 7;          // 0 = Monday
+  d.setDate(d.getDate() - dow);
+  return dateStr(d);
+}
+
 // Deterministic per (member, date): the board must not reshuffle on re-render.
 function seededInt(seed, lo, hi) {
   let h = 2166136261;
@@ -43,17 +52,91 @@ const STUB_MEMBERS = [
   { id: 'm4', name: 'Rafi Jaman',   cf: 'rafij',     rating: 1934, base: 5 },
 ];
 
+// Sample solved-problem lists so the local column layout has content to judge.
+const STUB_SOLVES = {
+  m1: [ { id:'s1', title:'Two Sum', difficulty:'easy',   topic:'Arrays', url:'https://leetcode.com/problems/two-sum/' },
+        { id:'s2', title:'Valid Anagram', difficulty:'easy', topic:'Strings' },
+        { id:'s3', title:'Longest Substring Without Repeating', difficulty:'medium', topic:'Sliding Window' } ],
+  m2: [ { id:'s4', title:'Merge Intervals', difficulty:'medium', topic:'Intervals' },
+        { id:'s5', title:'Course Schedule', difficulty:'medium', topic:'Graphs' } ],
+  m3: [ { id:'s6', title:'Climbing Stairs', difficulty:'easy', topic:'DP' } ],
+  m4: [ { id:'s7', title:'Word Ladder', difficulty:'hard', topic:'Graphs' },
+        { id:'s8', title:'Trapping Rain Water', difficulty:'hard', topic:'Two Pointers' },
+        { id:'s9', title:'LRU Cache', difficulty:'medium', topic:'Design' },
+        { id:'s10', title:'Number of Islands', difficulty:'medium', topic:'Graphs' },
+        { id:'s11', title:'Coin Change', difficulty:'medium', topic:'DP' } ],
+};
+Object.keys(STUB_SOLVES).forEach(k => STUB_SOLVES[k].forEach(s => { s.solved_on = weekStartStr(); }));
+
 const LocalGuild = {
   kind: 'local',
 
   state() {
     DB.guild = DB.guild || { profile: null, squad: null, target: 3 };
+    DB.guild.goals     = DB.guild.goals     || { week: [], month: [] };
+    DB.guild.resources = DB.guild.resources || [];
+    DB.guild.mySolves  = DB.guild.mySolves  || [];
     return DB.guild;
   },
 
   profile()      { return this.state().profile; },
   squad()        { return this.state().squad; },
   myTarget()     { return this.state().target || 3; },
+  myId()         { return 'me'; },
+  goals()        { return this.state().goals; },
+  resources()    { return this.state().resources; },
+
+  // Real "me" column plus invented teammates, so the layout can be judged.
+  members() {
+    const me = this.profile();
+    const wk = weekStartStr();
+    const cols = STUB_MEMBERS.map(m => ({
+      id: m.id, name: m.name, cf: m.cf, rating: m.rating, me: false,
+      solves: STUB_SOLVES[m.id] || [],
+    }));
+    if (me) cols.push({
+      id: 'me', name: me.name || 'You', cf: me.cf || '', rating: me.rating || null,
+      me: true, solves: this.state().mySolves.filter(s => s.solved_on >= wk),
+    });
+    return cols;
+  },
+
+  addGoal(period, text) {
+    if (!text || !text.trim()) return Promise.resolve();
+    this.state().goals[period].push({ id: uid(), period, text: text.trim(), done: false, created_by: 'me' });
+    saveData(); return Promise.resolve();
+  },
+  toggleGoal(id, done) {
+    ['week', 'month'].forEach(p => this.state().goals[p].forEach(g => { if (g.id === id) g.done = done; }));
+    saveData(); return Promise.resolve();
+  },
+  removeGoal(id) {
+    ['week', 'month'].forEach(p => { this.state().goals[p] = this.state().goals[p].filter(g => g.id !== id); });
+    saveData(); return Promise.resolve();
+  },
+  addSolve(p) {
+    if (!p.title || !p.title.trim()) return Promise.resolve({ ok: false, error: 'Need a title' });
+    const dup = this.state().mySolves.some(s => s.title.toLowerCase() === p.title.trim().toLowerCase());
+    if (dup) return Promise.resolve({ ok: false, error: 'Already logged that one.' });
+    this.state().mySolves.push({ id: uid(), title: p.title.trim(),
+      difficulty: p.difficulty || 'medium', topic: p.topic || null, url: p.url || null,
+      solved_on: todayStr() });
+    saveData(); return Promise.resolve({ ok: true });
+  },
+  removeSolve(id) {
+    this.state().mySolves = this.state().mySolves.filter(s => s.id !== id);
+    saveData(); return Promise.resolve();
+  },
+  addResource(r) {
+    if (!r.title || !r.title.trim()) return Promise.resolve();
+    this.state().resources.unshift({ id: uid(), profile_id: 'me', title: r.title.trim(),
+      answer: r.answer || null, url: r.url || null, created_at: new Date().toISOString() });
+    saveData(); return Promise.resolve();
+  },
+  removeResource(id) {
+    this.state().resources = this.state().resources.filter(x => x.id !== id);
+    saveData(); return Promise.resolve();
+  },
 
   saveProfile(p) {
     const s = this.state();

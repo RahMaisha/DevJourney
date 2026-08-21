@@ -254,3 +254,67 @@ create trigger on_auth_user_created
 --    recovery_token, email_change_token_new and email_change to ''. GoTrue
 --    scans them into Go strings and NULL makes every login return
 --    500 "Database error querying schema".
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- DASHBOARD: shared goals, per-member solved problems, resource bank
+-- (added for the weekly LeetCode dashboard)
+-- ═══════════════════════════════════════════════════════════════════════════
+
+create table if not exists guild_goals (
+  id         uuid primary key default gen_random_uuid(),
+  guild_id   uuid not null references guilds(id) on delete cascade,
+  period     text not null check (period in ('week','month')),
+  text       text not null check (length(trim(text)) between 1 and 120),
+  done       boolean not null default false,
+  -- nullable: a shared goal outlives the member who created it
+  created_by uuid references profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists guild_goals_idx on guild_goals (guild_id, period);
+
+create table if not exists solved_problems (
+  id         uuid primary key default gen_random_uuid(),
+  guild_id   uuid not null references guilds(id) on delete cascade,
+  profile_id uuid not null references profiles(id) on delete cascade,
+  title      text not null check (length(trim(title)) between 1 and 160),
+  difficulty text not null default 'medium' check (difficulty in ('easy','medium','hard')),
+  topic      text check (topic is null or length(topic) <= 40),
+  url        text check (url is null or length(url) <= 300),
+  solved_on  date not null default current_date,
+  created_at timestamptz not null default now(),
+  unique (guild_id, profile_id, title)
+);
+create index if not exists solved_problems_idx on solved_problems (guild_id, solved_on);
+
+create table if not exists resources (
+  id         uuid primary key default gen_random_uuid(),
+  guild_id   uuid not null references guilds(id) on delete cascade,
+  -- nullable: a shared resource stays in the bank after its author leaves
+  profile_id uuid references profiles(id) on delete set null,
+  title      text not null check (length(trim(title)) between 1 and 160),
+  answer     text check (answer is null or length(answer) <= 4000),
+  url        text check (url is null or length(url) <= 300),
+  created_at timestamptz not null default now()
+);
+create index if not exists resources_idx on resources (guild_id, created_at desc);
+
+alter table guild_goals     enable row level security;
+alter table solved_problems enable row level security;
+alter table resources       enable row level security;
+
+-- Goals are communal: any guild member can read, add, toggle, remove.
+create policy "read guild goals"   on guild_goals for select using (guild_id in (select private.my_guild_ids()));
+create policy "add guild goals"    on guild_goals for insert with check (guild_id in (select private.my_guild_ids()) and created_by = auth.uid());
+create policy "edit guild goals"   on guild_goals for update using (guild_id in (select private.my_guild_ids()));
+create policy "remove guild goals" on guild_goals for delete using (guild_id in (select private.my_guild_ids()));
+
+-- Solved problems: everyone in the guild sees them; you write only your own.
+create policy "read guild solves" on solved_problems for select using (guild_id in (select private.my_guild_ids()));
+create policy "add own solve"     on solved_problems for insert with check (profile_id = auth.uid() and guild_id in (select private.my_guild_ids()));
+create policy "remove own solve"  on solved_problems for delete using (profile_id = auth.uid());
+
+-- Resources: shared bank; read by guild, write/edit/remove your own.
+create policy "read guild resources" on resources for select using (guild_id in (select private.my_guild_ids()));
+create policy "add own resource"     on resources for insert with check (profile_id = auth.uid() and guild_id in (select private.my_guild_ids()));
+create policy "edit own resource"    on resources for update using (profile_id = auth.uid());
+create policy "remove own resource"  on resources for delete using (profile_id = auth.uid());

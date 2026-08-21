@@ -2600,3 +2600,15 @@ nav {
 .pal-dot { position: absolute; right: 5px; bottom: 5px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .85); }
 .pal-label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .settings-hint { font-size: 12px; color: var(--muted); }
+
+/* ── SIDEBAR AUTH STRIP ────────────────────────────────────────────────────── */
+.auth-strip { margin-bottom: 10px; }
+.auth-me { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius);
+  cursor: pointer; transition: background .12s; }
+.auth-me:hover { background: var(--surface-sunken); }
+.auth-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.auth-signin { width: 100%; padding: 8px; background: var(--accent); color: var(--accent-ink);
+  border: none; border-radius: var(--radius); font-family: var(--font-body); font-size: 13px;
+  font-weight: 600; cursor: pointer; }
+.auth-signin:hover { background: var(--accent-hover); }
