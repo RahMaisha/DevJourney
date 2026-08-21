@@ -67,7 +67,7 @@ alter table daily_logs    enable row level security;
 
 -- Guilds the current user belongs to. SECURITY DEFINER avoids the infinite
 -- recursion you get when guild_members policies query guild_members.
-create or replace function my_guild_ids()
+create or replace function private.my_guild_ids()
 returns setof uuid
 language sql
 security definer
@@ -88,7 +88,7 @@ create policy "read guildmate profiles" on profiles for select
   using (exists (
     select 1 from guild_members m
     where m.profile_id = profiles.id
-      and m.guild_id in (select my_guild_ids())
+      and m.guild_id in (select private.my_guild_ids())
   ));
 
 drop policy if exists "insert own profile" on profiles;
@@ -100,9 +100,13 @@ create policy "update own profile" on profiles for update
   using (id = auth.uid());
 
 -- GUILDS --------------------------------------------------------------------
+-- You can always read your own row. Without this, creating a guild failed:
+-- PostgREST's return=representation does INSERT ... RETURNING, and the
+-- RETURNING half could not pass a membership-derived policy, because
+-- membership is only written on the next statement.
 drop policy if exists "read my guilds" on guilds;
 create policy "read my guilds" on guilds for select
-  using (id in (select my_guild_ids()));
+  using (owner_id = auth.uid() or id in (select private.my_guild_ids()));
 
 drop policy if exists "create guilds" on guilds;
 create policy "create guilds" on guilds for insert
@@ -115,7 +119,7 @@ create policy "owner updates guild" on guilds for update
 -- GUILD MEMBERS -------------------------------------------------------------
 drop policy if exists "read my guild membership" on guild_members;
 create policy "read my guild membership" on guild_members for select
-  using (guild_id in (select my_guild_ids()));
+  using (profile_id = auth.uid() or guild_id in (select private.my_guild_ids()));
 
 drop policy if exists "join a guild as self" on guild_members;
 create policy "join a guild as self" on guild_members for insert
@@ -128,7 +132,7 @@ create policy "leave a guild as self" on guild_members for delete
 -- DAILY LOGS ----------------------------------------------------------------
 drop policy if exists "read my guild logs" on daily_logs;
 create policy "read my guild logs" on daily_logs for select
-  using (guild_id in (select my_guild_ids()));
+  using (profile_id = auth.uid() or guild_id in (select private.my_guild_ids()));
 
 -- You may only ever write your OWN row. This is the entire integrity of the
 -- board: without it anyone could post a score as anyone else.
@@ -230,3 +234,23 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function handle_new_user();
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- NOTES FROM DEPLOYING THIS
+-- ═══════════════════════════════════════════════════════════════════════════
+--
+-- 1. Helper functions live in a `private` schema, which PostgREST does not
+--    expose, so they are not reachable as REST endpoints. supabase_auth_admin
+--    needs USAGE on it and EXECUTE on the sign-up trigger, or every signup
+--    fails.
+--
+-- 2. join_guild_by_code stays SECURITY DEFINER and callable by authenticated
+--    users. That is the point: it lets someone join without being able to read
+--    the guilds table and harvest invite codes. The linter flags it; the flag
+--    is expected.
+--
+-- 3. Never hand-insert into auth.users without setting confirmation_token,
+--    recovery_token, email_change_token_new and email_change to ''. GoTrue
+--    scans them into Go strings and NULL makes every login return
+--    500 "Database error querying schema".

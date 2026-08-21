@@ -120,8 +120,12 @@ async function sbRest(path, opts) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.message || body.hint || `Request failed (${res.status})`);
   }
+  // return=minimal answers 201/204 with an empty body, so parsing
+  // unconditionally throws "Unexpected end of JSON input".
   if (res.status === 204) return null;
-  return res.json();
+  const text = await res.text();
+  if (!text) return null;
+  try { return JSON.parse(text); } catch (e) { return null; }
 }
 
 async function sbRpc(fn, args) {

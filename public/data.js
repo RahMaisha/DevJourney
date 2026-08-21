@@ -262,6 +262,7 @@ DB.projects = DB.projects.map(migrateProject);
 DB.logs       = DB.logs       || {};
 DB.dayBase    = DB.dayBase    || null;
 DB.questBonus = DB.questBonus || {};
+DB.guild      = DB.guild      || { profile: null, squad: null, target: 3 };
 
 // Migrate learning items to support miniTasks
 DB.learning.forEach(phase => {

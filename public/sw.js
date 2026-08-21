@@ -1,6 +1,6 @@
 // Cache the app shell. All data is local, so once the shell is cached the app
 // works fully offline. Bump SHELL_VERSION whenever a shell file changes.
-const SHELL_VERSION = 'dj-shell-v7';
+const SHELL_VERSION = 'dj-shell-v8';
 const SHELL = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const SHELL = [
   './guild.js',
   './render.js',
   './app.js',
+  './guild.css',
   './manifest.json'
 ];
 

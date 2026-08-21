@@ -10,6 +10,7 @@ const RENDERS = {
   research: renderResearch,
   later:    renderLater,
   journal:  renderJournal,
+  guild:    renderGuild,
   settings: renderSettings,
 };
 
@@ -107,6 +108,7 @@ function changeSolved(catId, delta) {
   if (delta > 0) addXP(10, 'solved DSA problem');
   saveData(); renderDSA();
   if (typeof claimQuestBonus === 'function') claimQuestBonus();
+  if (typeof guildPushProgress === 'function') guildPushProgress();
 }
 
 function moveNeet(idx, dir) {
@@ -1072,6 +1074,19 @@ function saveSettings() {
   if (btn) { btn.textContent = '[ ✓ SAVED ]'; setTimeout(() => btn.textContent = '[ SAVE SETTINGS ]', 1500); }
 }
 
+// A magic-link click returns with tokens in the URL fragment.
+function guildBoot() {
+  if (typeof supabaseConfigured === 'function' && supabaseConfigured()
+      && typeof sbCaptureRedirect === 'function' && sbCaptureRedirect()) {
+    guildToast('Signed in');
+  }
+  if (GuildAPI.refresh) {
+    Promise.resolve(GuildAPI.refresh())
+      .then(function () { if (currentTab === 'guild') renderGuild(); })
+      .catch(function (e) { console.warn('Guild refresh failed', e); });
+  }
+}
+
 function applySettings() {
   const s = DB.settings || {};
 
@@ -1117,4 +1132,88 @@ document.addEventListener('DOMContentLoaded', () => {
 
   applySettings();
   renderHome();
+  guildBoot();
 });
+// ── GUILD ACTIONS ────────────────────────────────────────────────────────────
+// Every GuildAPI call is a promise (LocalGuild wraps its sync methods) so both
+// backends drive the same handlers.
+
+function guildToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'levelup-toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+function guildSendLink() {
+  const email = (document.getElementById('g-email') || {}).value || '';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) { guildToast('Enter a valid email'); return; }
+  sbSendMagicLink(email.trim())
+    .then(() => guildToast('Link sent — check ' + email.trim()))
+    .catch(err => guildToast(err.message));
+}
+
+function guildSignOut() {
+  Promise.resolve(sbSignOut())
+    .then(() => GuildAPI.refresh())
+    .then(() => { renderGuild(); guildToast('Signed out'); });
+}
+
+function guildSaveProfile() {
+  const name = ((document.getElementById('g-name') || {}).value || '').trim();
+  if (!name) { guildToast('Pick a name first'); return; }
+  const cf = ((document.getElementById('g-cf') || {}).value || '').trim();
+  Promise.resolve(GuildAPI.saveProfile({ name, cf }))
+    .then(() => { closeModalDirect(); renderGuild(); guildToast('Saved'); })
+    .catch(err => guildToast(err.message));
+}
+
+function guildEditProfile() {
+  const me = GuildAPI.profile() || {};
+  openModal('EDIT PROFILE', `
+    <label>Display name</label>
+    <input type="text" id="g-name" class="cp-input" maxlength="32" value="${escHtml(me.name || '')}">
+    <label>Codeforces handle (optional)</label>
+    <input type="text" id="g-cf" class="cp-input" maxlength="32" value="${escHtml(me.cf || '')}">`,
+    guildSaveProfile);
+}
+
+function guildCreate() {
+  const n = ((document.getElementById('g-new') || {}).value || '').trim();
+  Promise.resolve(GuildAPI.createSquad(n || 'My Guild'))
+    .then(() => { renderGuild(); guildToast('Guild created'); })
+    .catch(err => guildToast(err.message));
+}
+
+function guildJoin() {
+  const code = ((document.getElementById('g-code') || {}).value || '').trim();
+  Promise.resolve(GuildAPI.joinSquad(code)).then(res => {
+    if (res && res.ok === false) { guildToast(res.error); return; }
+    renderGuild(); guildToast('Joined');
+  }).catch(err => guildToast(err.message));
+}
+
+function guildLeave() {
+  if (!confirm('Leave this guild? Your own progress is untouched.')) return;
+  Promise.resolve(GuildAPI.leaveSquad())
+    .then(() => { renderGuild(); guildToast('Left the guild'); })
+    .catch(err => guildToast(err.message));
+}
+
+function guildTarget(delta) {
+  Promise.resolve(GuildAPI.setTarget(GuildAPI.myTarget() + delta))
+    .then(() => renderGuild())
+    .catch(err => guildToast(err.message));
+}
+
+function guildCopyCode(code) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(code).then(() => guildToast('Code copied'), () => guildToast('Could not copy'));
+  } else guildToast('Code: ' + code);
+}
+
+// Solving in DSA feeds the guild board — no second place to enter anything.
+function guildPushProgress() {
+  if (GuildAPI.pushSolved) Promise.resolve(GuildAPI.pushSolved(doneToday().problems)).catch(function () {});
+}

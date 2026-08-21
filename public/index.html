@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="./palettes.css">
 <link rel="stylesheet" href="./quest-skin.css">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./guild.css">
 <link rel="stylesheet" href="./neon.css">
 </head>
 <body>
@@ -45,6 +46,7 @@
       <button class="nav-btn" data-tab="research">Research</button>
       <button class="nav-btn" data-tab="later">Learn Later</button>
       <button class="nav-btn" data-tab="journal">Journal</button>
+      <button class="nav-btn" data-tab="guild">Guild</button>
       <button class="nav-btn" data-tab="settings">Settings</button>
       <button class="nav-btn" data-tab="profile">Profile</button>
     </nav>
@@ -69,6 +71,7 @@
     <div id="tab-research" class="tab"></div>
     <div id="tab-later"    class="tab"></div>
     <div id="tab-journal"  class="tab"></div>
+    <div id="tab-guild"    class="tab"></div>
     <div id="tab-settings" class="tab"></div>
     <div id="tab-profile"  class="tab"></div>
   </main>
@@ -92,6 +95,9 @@
 
 <!-- Load order: data → render → app (app depends on render fns being defined) -->
 <script src="./data.js"></script>
+<script src="./config.js"></script>
+<script src="./supabase.js"></script>
+<script src="./guild.js"></script>
 <script src="./render.js"></script>
 <script src="./app.js"></script>
 <script src="./xp.js"></script>

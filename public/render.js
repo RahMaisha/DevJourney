@@ -1645,3 +1645,200 @@ function renderRunes() {
         </div>`).join('')}
     </div>`;
 }
+
+// ── GUILD ────────────────────────────────────────────────────────────────────
+// Written in the original app's idiom: inline handlers, .card / .cp-input /
+// .btn-neon, and openModal() for edits, so it behaves like every other tab.
+
+function renderGuild() {
+  const host = document.getElementById('tab-guild');
+  if (!host) return;
+
+  if (!GuildAPI.signedIn())            { host.innerHTML = guildSignInHtml();  return; }
+  const me = GuildAPI.profile();
+  if (!me || !me.name)                 { host.innerHTML = guildNameHtml();    return; }
+  const squad = GuildAPI.squad();
+  if (!squad)                          { host.innerHTML = guildJoinHtml(me);  return; }
+
+  const rows   = GuildAPI.boardRows();
+  const target = GuildAPI.myTarget();
+  const solved = doneToday().problems;
+  const hit    = rows.filter(r => r.hit).length;
+
+  host.innerHTML = `
+    ${renderPageBanner('GUILD')}
+    ${guildIsLocal() ? guildLocalNotice() : ''}
+
+    <div class="card">
+      <div class="guild-me">
+        <div class="guild-me-id">
+          <div class="avatar avatar-lg">${escHtml(initialsOf(me.name))}</div>
+          <div>
+            <div class="guild-me-name">${escHtml(squad.name)}</div>
+            <div class="guild-me-sub">${rows.length} member${rows.length === 1 ? '' : 's'} · ${hit} hit target today</div>
+          </div>
+        </div>
+        <button class="btn-neon" onclick="guildEditProfile()">[ EDIT PROFILE ]</button>
+      </div>
+    </div>
+
+    <div class="section-label">// YOUR TARGET TODAY</div>
+    <div class="card">
+      <div class="target-top">
+        <div>
+          <div class="target-q">Set a number you can actually hit</div>
+          <div class="target-headline">${target} problem${target === 1 ? '' : 's'}</div>
+        </div>
+        <div class="stepper">
+          <button class="stepper-btn" onclick="guildTarget(-1)" aria-label="Lower target">&minus;</button>
+          <span class="stepper-val">${target}</span>
+          <button class="stepper-btn" onclick="guildTarget(1)" aria-label="Raise target">+</button>
+        </div>
+      </div>
+      <div class="pips">${guildPips(solved, target)}</div>
+      <div class="progress-wrap" style="margin-top:12px">
+        <div class="progress-fill" style="width:${Math.round(Math.min(solved,target)/target*100)}%;background:var(--accent)"></div>
+      </div>
+      <div class="mono-sm" style="margin-top:8px">${solved >= target
+        ? 'Target met. Hitting 2 of 2 ranks above someone who hit 3 of 5.'
+        : (target - solved) + ' more to go — solve them in DSA / Neetcode and this updates.'}</div>
+    </div>
+
+    <div class="section-label">// TODAY'S BOARD</div>
+    <div class="board">${rows.map((r, i) => guildBoardRow(r, i + 1)).join('')}</div>
+    <div class="mono-sm" style="margin-top:8px">Ranked by target hit, then who finished first —
+    never raw volume or rating, so a beginner can top the board any day.</div>
+
+    <div class="section-label" style="margin-top:22px">// ACTIVITY</div>
+    <div class="card"><div class="feed">${
+      GuildAPI.feedItems().map(guildFeedItem).join('') || '<div class="empty-msg">Nothing yet today.</div>'
+    }</div></div>
+
+    <div class="section-label" style="margin-top:22px">// INVITE</div>
+    <div class="invite">
+      <span class="invite-code">${escHtml(squad.code)}</span>
+      <button class="btn-neon" onclick="guildCopyCode('${escHtml(squad.code)}')">[ COPY ]</button>
+    </div>
+    <div class="mono-sm" style="margin-top:8px">Friends join with this code.</div>
+
+    <div class="guild-actions">
+      <button class="btn-ghost" onclick="guildLeave()">Leave guild</button>
+      ${guildIsLocal() ? '' : '<button class="btn-ghost" onclick="guildSignOut()">Sign out</button>'}
+    </div>
+  `;
+}
+
+function guildLocalNotice() {
+  return `<div class="guild-notice">
+    <span class="guild-notice-icon">!</span>
+    <div>
+      <strong>Local preview — nothing is shared.</strong>
+      <span>These members are generated on this device. Sign in and the same screen shows real people.</span>
+    </div>
+  </div>`;
+}
+
+function guildPips(have, need) {
+  let out = '';
+  for (let i = 0; i < need; i++) out += `<span class="pip ${i < have ? 'pip-done' : ''}">${i < have ? '✓' : (i + 1)}</span>`;
+  return out;
+}
+
+function guildBoardRow(r, rank) {
+  const tier = cfTier(r.rating);
+  return `
+    <div class="board-row ${r.me ? 'board-row-me' : ''}">
+      <span class="board-rank ${rank === 1 ? 'board-rank-1' : ''}">${rank}</span>
+      <div class="avatar-wrap">
+        <div class="avatar">${escHtml(initialsOf(r.name))}</div>
+        ${r.hit ? '<span class="avatar-tick">✓</span>' : ''}
+      </div>
+      <div class="board-who">
+        <span class="board-name">${escHtml(r.name)}${r.me ? ' (you)' : ''}</span>
+        <span class="board-sub">${tier
+          ? '<span class="tier ' + tier.cls + '">' + r.rating + '</span>'
+          : '<span>unrated</span>'}</span>
+      </div>
+      <div class="board-score">
+        <span class="board-count">${r.solved}<span class="board-goal">/${r.target}</span></span>
+        <span class="badge">${r.hit ? 'done' : (r.target - r.solved) + ' to go'}</span>
+      </div>
+    </div>`;
+}
+
+function guildFeedItem(f) {
+  const h = Math.floor(f.mins / 60);
+  return `
+    <div class="feed-item">
+      <div class="avatar avatar-sm">${escHtml(initialsOf(f.who))}</div>
+      <span class="feed-text"><strong>${escHtml(f.who)}</strong> ${escHtml(f.text)}</span>
+      <span class="feed-time">${h >= 1 ? h + 'h' : f.mins + 'm'}</span>
+    </div>`;
+}
+
+function guildSignInHtml() {
+  return `
+    ${renderPageBanner('GUILD')}
+    <div class="card">
+      <div class="empty-state" style="padding:30px 20px">
+        <div style="font-size:34px;margin-bottom:10px">⚑</div>
+        <div style="font-size:16px;color:var(--ink);margin-bottom:6px">Sign in to join a guild</div>
+        <div>We email you a link — no password to invent or remember.</div>
+      </div>
+      <label>Email</label>
+      <input type="email" id="g-email" class="cp-input" placeholder="you@example.com"
+             inputmode="email" autocomplete="email"
+             onkeydown="if(event.key==='Enter') guildSendLink()">
+      <button class="btn-neon" style="width:100%;margin-top:14px" onclick="guildSendLink()">[ EMAIL ME A LINK ]</button>
+      <div class="mono-sm" style="margin-top:12px">Your own tracking stays on this device either way.
+      Signing in only shares your daily target and count with your guild.</div>
+    </div>`;
+}
+
+function guildNameHtml() {
+  return `
+    ${renderPageBanner('GUILD')}
+    <div class="card">
+      <div class="section-label">// PICK A NAME</div>
+      <div class="mono-sm" style="margin-bottom:12px">This is how you appear on the board. Change it any time.</div>
+      <label>Display name</label>
+      <input type="text" id="g-name" class="cp-input" maxlength="32" placeholder="Maisha"
+             onkeydown="if(event.key==='Enter') guildSaveProfile()">
+      <label>Codeforces handle (optional)</label>
+      <input type="text" id="g-cf" class="cp-input" maxlength="32" placeholder="your_handle">
+      <button class="btn-neon" style="width:100%;margin-top:14px" onclick="guildSaveProfile()">[ CONTINUE ]</button>
+    </div>`;
+}
+
+function guildJoinHtml(me) {
+  return `
+    ${renderPageBanner('GUILD')}
+    ${guildIsLocal() ? guildLocalNotice() : ''}
+    <div class="card">
+      <div class="guild-me">
+        <div class="guild-me-id">
+          <div class="avatar avatar-lg">${escHtml(initialsOf(me.name))}</div>
+          <div>
+            <div class="guild-me-name">${escHtml(me.name)}</div>
+            <div class="guild-me-sub">${me.cf ? escHtml(me.cf) : 'No Codeforces handle'}</div>
+          </div>
+        </div>
+        <button class="btn-neon" onclick="guildEditProfile()">[ EDIT ]</button>
+      </div>
+    </div>
+
+    <div class="section-label">// START ONE</div>
+    <div class="card">
+      <label>Guild name</label>
+      <input type="text" id="g-new" class="cp-input" maxlength="32" placeholder="Grind Squad">
+      <button class="btn-neon" style="width:100%;margin-top:12px" onclick="guildCreate()">[ CREATE ]</button>
+    </div>
+
+    <div class="section-label">// OR JOIN ONE</div>
+    <div class="card">
+      <label>Invite code</label>
+      <input type="text" id="g-code" class="cp-input" maxlength="12" placeholder="DJ-7K2K">
+      <button class="btn-neon" style="width:100%;margin-top:12px" onclick="guildJoin()">[ JOIN ]</button>
+    </div>
+    ${guildIsLocal() ? '' : `<div class="guild-actions"><button class="btn-ghost" onclick="guildSignOut()">Sign out</button></div>`}`;
+}
