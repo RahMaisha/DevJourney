@@ -269,6 +269,28 @@ async function authEnterApp() {
   }
 }
 
+// What a provider knows about you, from the token rather than the profiles row.
+// The sign-up trigger only fires when the user is created, so an account that
+// existed before Google or GitHub was linked never picked up the name and
+// avatar those providers supply — this is where that gets repaired.
+async function authProviderIdentity() {
+  try {
+    const token = await sbAccessToken();
+    if (!token) return null;
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + token },
+    });
+    if (!res.ok) return null;
+    const u = await res.json();
+    const m = u.user_metadata || {};
+    return {
+      name:   (m.display_name || m.full_name || m.name || m.user_name || '').trim(),
+      avatar: (m.avatar_url || m.picture || '').trim(),
+      ghLogin: (m.user_name || '').trim(),   // GitHub only
+    };
+  } catch (e) { return null; }
+}
+
 // The account row is the truth for identity. Pull it into DB.profile so the
 // character sheet renders the same on every device, and push up anything the
 // row is missing (a name chosen at signup, the GitHub login from OAuth).
@@ -282,6 +304,31 @@ async function authSyncProfile(uid) {
     return;
   }
   if (!row) return;
+
+  // Back-fill from the provider where the row is empty or still carries the
+  // placeholder the trigger writes when it has nothing better to use.
+  const PLACEHOLDER = /^(new member|dev)$/i;
+  const needsName   = !row.display_name || PLACEHOLDER.test(row.display_name.trim());
+  const needsAvatar = !row.avatar_url;
+  const needsGh     = !row.gh_login;
+
+  if (needsName || needsAvatar || needsGh) {
+    const id = await authProviderIdentity();
+    if (id) {
+      const patch = {};
+      if (needsName   && id.name)    patch.display_name = id.name.slice(0, 32);
+      if (needsAvatar && id.avatar)  patch.avatar_url   = id.avatar;
+      if (needsGh     && id.ghLogin) patch.gh_login     = id.ghLogin;
+      if (Object.keys(patch).length) {
+        try {
+          await sbRest(`profiles?id=eq.${uid}`, { method: 'PATCH', prefer: 'return=minimal', body: patch });
+          Object.assign(row, patch);
+        } catch (e) {
+          console.warn('[devjourney] could not back-fill profile:', e.message);
+        }
+      }
+    }
+  }
 
   DB.profile = DB.profile || {};
   DB.profile.id        = row.id;

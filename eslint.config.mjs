@@ -80,6 +80,7 @@ export default [
         authBusy: 'readonly', authEl: 'readonly', authStrength: 'readonly',
         authHideAndStart: 'readonly', startApp: 'readonly',
         authProvidersHtml: 'readonly', AUTH_PROVIDERS: 'readonly',
+        authProviderIdentity: 'readonly',
 
         // github
         ghToken: 'readonly', ghSaveToken: 'readonly', GH_TOKEN_KEY: 'readonly',
