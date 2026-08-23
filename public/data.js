@@ -179,18 +179,128 @@ const DEFAULT_DATA = {
   logs: {},
 };
 
-function loadData() {
-  try {
-    const raw = localStorage.getItem('devjourney_v4');
-    if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
-    const saved = JSON.parse(raw);
-    const base  = JSON.parse(JSON.stringify(DEFAULT_DATA));
-    Object.keys(saved).forEach(k => { base[k] = saved[k]; });
-    return base;
-  } catch(e) { return JSON.parse(JSON.stringify(DEFAULT_DATA)); }
+const STORAGE_KEY = 'devjourney_v4';
+
+// ── MIGRATIONS ────────────────────────────────────────────────────────────────
+// Saved data is merged one level deep, so a whole top-level key the user has
+// touched replaces its default outright. That means new seed content — an extra
+// Neetcode category, a new fundamentals phase, a new field on an existing item —
+// never reaches anyone who has already opened the app.
+//
+// Every such change needs an entry here instead. Append a function, never
+// renumber: `schemaVersion` on the stored blob records how far a given browser
+// has been brought forward, and only the entries past it are replayed.
+//
+// Each function takes the loaded data and mutates it in place. It must be safe
+// to run on data that is already partly correct — a browser that skipped three
+// versions replays all three in order.
+const MIGRATIONS = [
+  // v1 — fields added to projects and their todos after the original release.
+  function toV1(d) {
+    (d.projects || []).forEach(p => {
+      if (!p.area)      p.area      = 'Projects';
+      if (!p.goal)      p.goal      = '';
+      if (!p.dueDate)   p.dueDate   = '';
+      if (!p.notes)     p.notes     = '';
+      if (!p.images)    p.images    = [];
+      if (!p.links)     p.links     = [];
+      if (!p.tags)      p.tags      = [];
+      if (!p.updatedAt) p.updatedAt = new Date().toISOString();
+      (p.todos || []).forEach(t => {
+        if (!t.priority) t.priority = 'mid';
+        if (!t.dueDate)  t.dueDate  = '';
+        if (!t.subtasks) t.subtasks = [];
+      });
+    });
+  },
+
+  // v2 — the game layer, added by the quest-board release.
+  function toV2(d) {
+    d.logs       = d.logs       || {};
+    d.dayBase    = d.dayBase    || null;
+    d.questBonus = d.questBonus || {};
+    d.guild      = d.guild      || { profile: null, squad: null, target: 3 };
+    (d.learning || []).forEach(phase => {
+      (phase.items || []).forEach(item => {
+        // miniTask shape: { id, type, title, source, progress, total, unit, done }
+        if (!item.miniTasks) item.miniTasks = [];
+      });
+    });
+  },
+
+  // v3 — reordering now moves `priority`, so anything stored before this needs
+  // its priorities rewritten to match the array order the user last saw.
+  function toV3(d) {
+    ['job', 'personal'].forEach(key => {
+      const list = (d.skills && d.skills[key]) || [];
+      list.forEach((s, i) => { s.priority = i; });
+    });
+  },
+];
+
+const SCHEMA_VERSION = MIGRATIONS.length;
+
+function migrate(data) {
+  const from = Number(data.schemaVersion) || 0;
+  for (let v = from; v < MIGRATIONS.length; v++) MIGRATIONS[v](data);
+  data.schemaVersion = SCHEMA_VERSION;
+  return data;
 }
 
-function saveData() { localStorage.setItem('devjourney_v4', JSON.stringify(DB)); }
+// Sign-in is required, and the account's document is the source of truth — so
+// this only ever produces the seed. cloud.js replaces DB's contents with the
+// real data once the session is known, before anything renders.
+function loadData() {
+  const fresh = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  fresh.schemaVersion = SCHEMA_VERSION;
+  return fresh;
+}
+
+// Storage is finite and the whole app is one blob, so a save can fail — most
+// often once a few images have been attached. Failing silently is the worst
+// outcome: the app keeps accepting input that is no longer being kept. Report
+// it once, loudly, and point at the way out.
+let _quotaWarned = false;
+
+// Two writes, deliberately different in kind:
+//
+//   localStorage — synchronous, so the UI never waits on a network to feel
+//                  responsive, and the app keeps working with the connection
+//                  down. Per account, so two people on one browser cannot read
+//                  each other's data.
+//   the cloud    — debounced, in cloud.js. Coalesces a burst of edits into one
+//                  push and reports its own state in the sidebar.
+//
+// The return value still means "is your change safely written locally", which
+// is what the callers that check it care about.
+function saveData() {
+  const key = typeof cloudCacheKey === 'function' ? cloudCacheKey() : STORAGE_KEY;
+  let ok = true;
+  try {
+    localStorage.setItem(key, JSON.stringify(DB));
+    _quotaWarned = false;
+  } catch (e) {
+    ok = false;
+    const full = e && (e.name === 'QuotaExceededError' ||
+                       e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22);
+    if (!_quotaWarned) {
+      _quotaWarned = true;
+      if (typeof toast === 'function') {
+        toast(full ? 'This device is out of space. Your account still has the last synced copy — remove some project images.'
+                   : 'Could not save on this device.', 'error');
+      } else {
+        alert(full ? 'This device is out of space, so changes are not being cached locally.\n\nYour account still holds the last synced copy. Delete some project images to free space.'
+                   : 'Could not save on this device.');
+      }
+    }
+    console.error('[devjourney] local cache write failed', e);
+  }
+
+  // Push regardless: the cloud is the record, and a full local cache is
+  // exactly when getting the change off this device matters most.
+  if (typeof cloudQueueSave === 'function') cloudQueueSave();
+  return ok;
+}
 
 const DB = loadData();
 
@@ -238,36 +348,20 @@ function getTotalLogsThisWeek() {
   for (let i=0; i<7; i++) { const d=new Date(); d.setDate(d.getDate()-i); if(DB.logs[dateStr(d)]) count+=DB.logs[dateStr(d)].length; }
   return count;
 }
-// Ensure a project has all new fields (migration)
-function migrateProject(p) {
-  if (!p.area)       p.area      = 'Projects';
-  if (!p.goal)       p.goal      = '';
-  if (!p.dueDate)    p.dueDate   = '';
-  if (!p.notes)      p.notes     = '';
-  if (!p.images)     p.images    = [];
-  if (!p.links)      p.links     = [];
-  if (!p.tags)       p.tags      = [];
-  if (!p.updatedAt)  p.updatedAt = new Date().toISOString();
-  // migrate todos to new format
-  (p.todos||[]).forEach(t => {
-    if (!t.priority)  t.priority = 'mid';
-    if (!t.dueDate)   t.dueDate  = '';
-    if (!t.subtasks)  t.subtasks = [];
-  });
-  return p;
+// Field back-fills used to live here as one-off patches that ran on every load.
+// They are MIGRATIONS entries now, replayed once per browser — see the top of
+// this file. Add the next one there.
+
+// ── LINK SAFETY ───────────────────────────────────────────────────────────────
+// escHtml stops a URL breaking out of its attribute; it does nothing about the
+// scheme. `javascript:…` survives escaping intact and runs on click. Guild
+// resources and solves carry URLs written by other people, so every href in the
+// app goes through this first.
+function safeUrl(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  try {
+    const proto = new URL(raw, location.href).protocol;
+    return (proto === 'http:' || proto === 'https:' || proto === 'mailto:') ? raw : '';
+  } catch (e) { return ''; }   // unparseable is not a link
 }
-DB.projects = DB.projects.map(migrateProject);
-
-// Game-layer state
-DB.logs       = DB.logs       || {};
-DB.dayBase    = DB.dayBase    || null;
-DB.questBonus = DB.questBonus || {};
-DB.guild      = DB.guild      || { profile: null, squad: null, target: 3 };
-
-// Migrate learning items to support miniTasks
-DB.learning.forEach(phase => {
-  phase.items.forEach(item => {
-    if (!item.miniTasks) item.miniTasks = [];
-    // miniTask shape: { id, type, title, source, progress, total, unit, done }
-  });
-});

@@ -18,11 +18,16 @@ let currentTab = 'home';
 
 function switchTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    b.classList.remove('active');
+    // Without this a screen reader hears twelve unrelated buttons and no
+    // indication of which section is showing.
+    b.setAttribute('aria-selected', 'false');
+  });
   const tab = document.getElementById('tab-' + name);
   if (tab) tab.classList.add('active');
   const nav = document.querySelector(`[data-tab="${name}"]`);
-  if (nav) nav.classList.add('active');
+  if (nav) { nav.classList.add('active'); nav.setAttribute('aria-selected', 'true'); }
   currentTab = name;
   if (RENDERS[name]) RENDERS[name]();
 }
@@ -30,8 +35,30 @@ function switchTab(name) {
 // ── MODAL ────────────────────────────────────────────────────────────────────
 
 let _modalConfirmFn = null;
+let _modalReturnFocus = null;
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), ' +
+                  'textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function modalIsOpen() {
+  return !document.getElementById('modal-overlay').classList.contains('hidden');
+}
+
+// Tab must not walk out of an open dialog into the page behind it, and closing
+// has to put focus back where it came from — otherwise a keyboard user is
+// dropped at the top of the document after every edit.
+function trapModalFocus(e) {
+  if (e.key !== 'Tab' || !modalIsOpen()) return;
+  const items = [...document.getElementById('modal-box').querySelectorAll(FOCUSABLE)]
+                  .filter(el => el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
 
 function openModal(title, bodyHtml, confirmFn, confirmLabel = 'SAVE') {
+  _modalReturnFocus = document.activeElement;
   document.getElementById('modal-title').textContent = title;
   document.getElementById('modal-body').innerHTML = bodyHtml;
   document.getElementById('modal-confirm').textContent = `[ ${confirmLabel} ]`;
@@ -39,7 +66,8 @@ function openModal(title, bodyHtml, confirmFn, confirmLabel = 'SAVE') {
   document.getElementById('modal-confirm').onclick = confirmFn;
   document.getElementById('modal-overlay').classList.remove('hidden');
   setTimeout(() => {
-    const first = document.querySelector('#modal-body input, #modal-body textarea, #modal-body select');
+    const first = document.querySelector('#modal-body input, #modal-body textarea, #modal-body select')
+               || document.getElementById('modal-confirm');
     if (first) first.focus();
   }, 50);
 }
@@ -51,16 +79,134 @@ function closeModal(e) {
 function closeModalDirect() {
   document.getElementById('modal-overlay').classList.add('hidden');
   _modalConfirmFn = null;
+  if (_modalReturnFocus && document.contains(_modalReturnFocus)) _modalReturnFocus.focus();
+  _modalReturnFocus = null;
 }
 
 function mVal(id) { return document.getElementById(id)?.value?.trim() || ''; }
 
-// ── EXPORT ───────────────────────────────────────────────────────────────────
+// ── EXPORT / IMPORT ──────────────────────────────────────────────────────────
 
 function exportData() {
   const blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = 'devjourney-backup.json'; a.click();
+  a.download = `devjourney-${today()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// Images dominate the footprint, so showing the number turns "storage is full"
+// from a surprise into something the user can see coming.
+function storageUsedLabel() {
+  try {
+    const bytes = new Blob([localStorage.getItem(cloudCacheKey()) || '']).size;
+    const imgs  = (DB.projects || []).reduce((n, p) => n + (p.images || []).length, 0);
+    const mb    = bytes / (1024 * 1024);
+    const size  = mb >= 0.1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+    return imgs ? `${size} · ${imgs} image${imgs === 1 ? '' : 's'}` : size;
+  } catch (e) { return 'unknown'; }
+}
+
+// Reset has to clear the account, not just this browser: clearing only the
+// local cache would look like it worked, then the next load would pull the
+// document straight back down.
+async function resetAllData() {
+  if (!confirm('Reset your tracker on every device?\n\nThis clears your account, not just this browser. Export a backup first if you might want it back.')) return;
+
+  const fresh = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  fresh.schemaVersion = SCHEMA_VERSION;
+  cloudReplaceDB(fresh);
+
+  try {
+    localStorage.removeItem(cloudCacheKey());
+  } catch (e) { /* reload rebuilds it anyway */ }
+
+  // Force past the rev check: the point is to overwrite whatever is there.
+  const ok = await cloudPush(true);
+  if (!ok) {
+    alert('Could not clear your account — you may be offline.\n\nYour other devices still have the old data. Try again when you are back online.');
+    return;
+  }
+  location.reload();
+}
+
+// An import has to land in the ACCOUNT, not just this browser. Writing only to
+// the local cache would look like it worked and then be thrown away by the next
+// load, which re-hydrates from the server — so the file is pushed up, forcing
+// past the rev check, and only then does the page reload onto it.
+function openImportData() {
+  openModal('IMPORT BACKUP', `
+    <label>Backup file</label>
+    <input type="file" id="m-importfile" accept="application/json,.json" class="cp-input" style="padding:6px">
+    <div id="m-importinfo" class="item-meta" style="margin-top:8px">
+      Choose a file exported from DevJourney.
+    </div>
+    <div class="item-meta" style="margin-top:10px;color:var(--danger)">
+      This replaces your tracker on every device.
+    </div>`,
+    () => {
+      const file = document.getElementById('m-importfile')?.files?.[0];
+      if (!file) { alert('Choose a backup file first.'); return; }
+
+      const btn = document.getElementById('modal-confirm');
+      if (btn) { btn.disabled = true; btn.textContent = '[ IMPORTING… ]'; }
+      const restoreBtn = () => {
+        if (btn) { btn.disabled = false; btn.textContent = '[ IMPORT ]'; }
+      };
+
+      file.text()
+        .then(async text => {
+          let incoming;
+          try { incoming = JSON.parse(text); }
+          catch (e) { throw new Error('That file is not valid JSON.'); }
+          if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+            throw new Error('That file is not a DevJourney backup.');
+          }
+          // Every backup carries at least one of these. Without one, importing
+          // would wipe real data in exchange for an unrelated file.
+          const known = ['neet', 'books', 'learning', 'projects', 'skills', 'research', 'later', 'logs'];
+          if (!known.some(k => k in incoming)) {
+            throw new Error('That file is not a DevJourney backup — no tracker data in it.');
+          }
+
+          const base = JSON.parse(JSON.stringify(DEFAULT_DATA));
+          Object.keys(incoming).forEach(k => { base[k] = incoming[k]; });
+          migrate(base);
+
+          cloudReplaceDB(base);
+          saveData();                   // cache it locally straight away
+          const ok = await cloudPush(true);   // force: the point is to replace
+          if (ok === false) throw new Error('Could not save the import to your account. Nothing was changed on your other devices.');
+
+          closeModalDirect();
+          location.reload();   // simplest correct way to rebuild every tab from new data
+        })
+        .catch(err => { restoreBtn(); alert(err.message || 'Could not read that file.'); });
+    }, 'IMPORT');
+
+  // Show what is in the file before it replaces anything. openModal writes the
+  // body synchronously, so wire this now rather than on a timer — a timer means
+  // a file chosen before it fires is silently not previewed.
+  const fi   = document.getElementById('m-importfile');
+  const info = document.getElementById('m-importinfo');
+  if (fi && info) {
+    fi.onchange = () => {
+      const f = fi.files[0];
+      if (!f) return;
+      f.text().then(t => {
+        const d = JSON.parse(t);
+        const n = (a) => (a || []).length;
+        const days = d.logs ? Object.keys(d.logs).length : 0;
+        const plural = (c, word) => `${c} ${word}${c === 1 ? '' : 's'}`;
+        info.textContent = [
+          plural(n(d.projects), 'project'),
+          plural(n(d.books), 'book'),
+          plural(n(d.research), 'paper'),
+          `${plural(days, 'day')} logged`,
+        ].join(' · ');
+      }).catch(() => { info.textContent = 'That file is not readable as JSON.'; });
+    };
+  }
 }
 
 // ── CALENDAR & LOGS ──────────────────────────────────────────────────────────
@@ -145,7 +291,7 @@ function openAddNeetCat() {
     <input type="number" id="m-total" class="cp-input" value="5" min="1">`,
     () => {
       const name = mVal('m-cat'); if (!name) return;
-      DB.neet.push({ id: uid(), cat: name, total: parseInt(mVal('m-total')) || 5, solved: 0, color: '#b44bff' });
+      DB.neet.push({ id: uid(), cat: name, total: parseInt(mVal('m-total')) || 5, solved: 0 });
       saveData(); renderDSA(); closeModalDirect();
     });
 }
@@ -579,25 +725,59 @@ function editProjectNotes(idx) {
 
 // ── IMAGES ────────────────────────────────────────────────────────────────────
 
+// Images share the one localStorage blob with everything else, and base64 adds
+// a third again on top of the file size. A phone photo stored raw can exhaust
+// the budget on its own, so nothing goes in at original resolution: re-encode
+// through a canvas, capped on the long edge, JPEG unless transparency matters.
+const IMAGE_MAX_EDGE = 1400;
+const IMAGE_QUALITY  = 0.82;
+
+function downscaleImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read that file.'));
+    reader.onload  = e => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('That file is not an image the browser can open.'));
+      img.onload  = () => {
+        const scale = Math.min(1, IMAGE_MAX_EDGE / Math.max(img.width, img.height));
+        const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        // PNGs may be transparent; flatten onto white so JPEG doesn't turn it black.
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve({ data: canvas.toDataURL('image/jpeg', IMAGE_QUALITY), w, h });
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function openAddProjectImage(idx) {
   openModal('ATTACH IMAGE', `
     <label>Image label</label>
     <input type="text" id="m-imgname" class="cp-input" placeholder="e.g. Wireframe v1">
     <label>Select image file</label>
     <input type="file" id="m-imgfile" accept="image/*" class="cp-input" style="padding:6px">
+    <div class="item-meta" style="margin-top:6px">Large images are resized to ${IMAGE_MAX_EDGE}px before saving.</div>
     <div id="m-imgpreview" style="margin-top:8px"></div>`,
     () => {
       const file = document.getElementById('m-imgfile')?.files?.[0];
       if (!file) return;
       const name = mVal('m-imgname') || file.name;
-      const reader = new FileReader();
-      reader.onload = e => {
-        if (!DB.projects[idx].images) DB.projects[idx].images = [];
-        DB.projects[idx].images.push({ id: uid(), name, data: e.target.result });
-        DB.projects[idx].updatedAt = new Date().toISOString();
-        saveData(); closeModalDirect(); renderProjects();
-      };
-      reader.readAsDataURL(file);
+      downscaleImage(file).then(({ data }) => {
+        const proj = DB.projects[idx];
+        if (!proj.images) proj.images = [];
+        proj.images.push({ id: uid(), name, data });
+        proj.updatedAt = new Date().toISOString();
+        // saveData reports quota failure itself; roll the image back out so the
+        // screen never shows an attachment that was not actually kept.
+        if (!saveData()) { proj.images.pop(); return; }
+        closeModalDirect(); renderProjects();
+      }).catch(err => alert(err.message));
     }, 'ATTACH');
 
   setTimeout(() => {
@@ -621,7 +801,9 @@ function deleteProjectImage(idx, ii) {
 
 function previewImage(idx, ii) {
   const img = DB.projects[idx].images[ii];
-  openModal(escHtml(img.name), `
+  // openModal sets the title with textContent, so pre-escaping it showed
+  // "&amp;" to anyone whose image name contained an ampersand.
+  openModal(img.name, `
     <img src="${img.data}" style="width:100%;border-radius:6px;display:block">`,
     closeModalDirect, 'CLOSE');
 }
@@ -695,8 +877,9 @@ function openAddSkill(key) {
     });
 }
 
-function editSkill(key, idx) {
-  const s = DB.skills[key][idx];
+function editSkill(key, id) {
+  const s = DB.skills[key].find(x => x.id === id);
+  if (!s) return;
   openModal('EDIT SKILL', `
     <label>Name</label>
     <input type="text" id="m-name" class="cp-input" value="${escHtml(s.name)}">
@@ -712,21 +895,37 @@ function editSkill(key, idx) {
     });
 }
 
-function deleteSkill(key, idx) {
+function deleteSkill(key, id) {
   if (!confirm('Delete this skill?')) return;
-  DB.skills[key].splice(idx, 1); saveData(); renderSkills();
+  const at = DB.skills[key].findIndex(s => s.id === id);
+  if (at < 0) return;
+  DB.skills[key].splice(at, 1); saveData(); renderSkills();
 }
 
-function moveSkill(key, idx, dir) {
-  const arr = DB.skills[key], ni = idx + dir;
-  if (ni < 0 || ni >= arr.length) return;
-  [arr[idx], arr[ni]] = [arr[ni], arr[idx]];
+// The list is rendered in `priority` order, not array order, so a row's screen
+// position says nothing about where its object sits in DB.skills[key]. Address
+// skills by id and reorder by rewriting `priority` — swapping array positions
+// left the two orders to drift apart, after which every arrow and every slider
+// hit whichever skill happened to occupy that array slot.
+function skillsInOrder(key) {
+  return DB.skills[key].slice().sort((a, b) => a.priority - b.priority);
+}
+
+function moveSkill(key, id, dir) {
+  const ordered = skillsInOrder(key);
+  const at = ordered.findIndex(s => s.id === id);
+  const to = at + dir;
+  if (at < 0 || to < 0 || to >= ordered.length) return;
+  const a = ordered[at], b = ordered[to];
+  [a.priority, b.priority] = [b.priority, a.priority];
   saveData(); renderSkills();
 }
 
-function updateSkillLevel(key, idx, val) {
-  DB.skills[key][idx].level = parseInt(val);
-  const el = document.getElementById(`skill-pct-${key}-${idx}`);
+function updateSkillLevel(key, id, val) {
+  const skill = DB.skills[key].find(s => s.id === id);
+  if (!skill) return;
+  skill.level = parseInt(val);
+  const el = document.getElementById(`skill-pct-${key}-${id}`);
   if (el) el.textContent = val + '%';
   saveData();
 }
@@ -970,16 +1169,8 @@ function deleteWeekFocus(idx) {
 
 // ── GITHUB WIDGET ────────────────────────────────────────────────────────────
 
-function saveGithubStats() {
-  DB.github = DB.github || {};
-  DB.github.username   = document.getElementById('gh-username')?.value?.trim() || '';
-  DB.github.commits    = parseInt(document.getElementById('gh-commits')?.value) || 0;
-  DB.github.streak     = parseInt(document.getElementById('gh-streak')?.value)  || 0;
-  DB.github.repos      = parseInt(document.getElementById('gh-repos')?.value)   || 0;
-  DB.github.prs        = parseInt(document.getElementById('gh-prs')?.value)     || 0;
-  DB.github.updatedAt  = today();
-  saveData(); renderHome();
-}
+// The stats are read from the GitHub API now — see github.js. Hand-entered
+// numbers recorded what you remembered rather than what you did.
 
 // ── JOURNAL ──────────────────────────────────────────────────────────────────
 
@@ -1074,12 +1265,9 @@ function saveSettings() {
   if (btn) { btn.textContent = '[ ✓ SAVED ]'; setTimeout(() => btn.textContent = '[ SAVE SETTINGS ]', 1500); }
 }
 
-// A magic-link click returns with tokens in the URL fragment.
+// The redirect fragment is consumed by authBoot before the app renders, so
+// there is nothing left to capture here — this only warms the guild cache.
 function guildBoot() {
-  if (typeof supabaseConfigured === 'function' && supabaseConfigured()
-      && typeof sbCaptureRedirect === 'function' && sbCaptureRedirect()) {
-    guildToast('Signed in');
-  }
   renderAuthStrip();
   if (GuildAPI.refresh) {
     Promise.resolve(GuildAPI.refresh())
@@ -1105,15 +1293,10 @@ function applySettings() {
 
 // ── INIT ─────────────────────────────────────────────────────────────────────
 
-document.addEventListener('DOMContentLoaded', () => {
-  // Migrate existing learning items
-  (DB.learning || []).forEach(phase => {
-    (phase.items || []).forEach(item => {
-      if (!item.miniTasks) item.miniTasks = [];
-    });
-  });
-
-  // Init profile if missing
+// Everything the app needs before its first render, once an account's document
+// has been loaded. authBoot calls this; nothing else should.
+function startApp() {
+  // Fields the tracker document may predate.
   if (!DB.profile) DB.profile = { name: 'Dev', avatar: '🧑‍💻', xp: 0, level: 1, joinDate: today() };
   if (!DB.sticky)  DB.sticky  = { goals: [], quote: '', notes: '' };
   if (!DB.weekFocus) DB.weekFocus = [];
@@ -1121,19 +1304,39 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!DB.journal) DB.journal = [];
   if (!DB.settings) DB.settings = { profileName: 'Dev', profileAvatar: '🧑‍💻', neonBorders: true, animations: true, sfx: false, labels: {} };
 
-  // Wire nav buttons
   document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  // Escape closes modal
+  // Escape closes the modal; Tab stays inside it while it is open.
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeModalDirect();
+    if (e.key === 'Escape' && modalIsOpen()) closeModalDirect();
+    else trapModalFocus(e);
+  });
+
+  // A pending debounced save must not die with the tab.
+  window.addEventListener('pagehide', cloudFlushOnExit);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') cloudFlushOnExit();
   });
 
   applySettings();
   renderHome();
   guildBoot();
+  githubBoot();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // The gate decides whether startApp ever runs.
+  authBoot().catch(err => {
+    console.error('[devjourney] boot failed', err);
+    const g = document.getElementById('auth-gate');
+    if (g) {
+      g.hidden = false;
+      g.innerHTML = '<div class="auth-panel"><div class="auth-notice auth-notice-error" style="display:block">'
+                  + escHtml(err.message || 'Could not start.') + '</div></div>';
+    }
+  });
 });
 // ── GUILD ACTIONS ────────────────────────────────────────────────────────────
 // Every GuildAPI call is a promise (LocalGuild wraps its sync methods) so both
@@ -1155,11 +1358,9 @@ function guildSendLink() {
     .catch(err => guildToast(err.message));
 }
 
-function guildSignOut() {
-  Promise.resolve(sbSignOut())
-    .then(() => GuildAPI.refresh())
-    .then(() => { renderGuild(); renderAuthStrip(); guildToast('Signed out'); });
-}
+// Signing out is an account action now, not a guild one: it flushes any pending
+// save, drops the session, and returns to the gate.
+function guildSignOut() { authSignOut(); }
 
 function guildSaveProfile() {
   const name = ((document.getElementById('g-name') || {}).value || '').trim();
@@ -1285,20 +1486,20 @@ function guildRemoveResource(id) {
 // A persistent identity in the sidebar, visible from every tab. Personal
 // tracking still works signed-out; signing in only powers the shared Guild.
 
+// Reaching the app means being signed in, so this identifies the account rather
+// than offering a way into one. DB.profile mirrors the profiles row and is
+// populated before the first render, even while the guild cache is still warm.
 function renderAuthStrip() {
   const el = document.getElementById('auth-strip');
   if (!el) return;
-  const signedIn = GuildAPI.signedIn && GuildAPI.signedIn();
-  const me = GuildAPI.profile && GuildAPI.profile();
-  if (signedIn && me && me.name) {
-    el.innerHTML = `
-      <div class="auth-me" onclick="switchTab('guild')" title="Open Guild">
-        <div class="avatar avatar-sm">${escHtml(initialsOf(me.name))}</div>
-        <span class="auth-name">${escHtml(me.name)}</span>
-      </div>`;
-  } else if (guildIsLocal && guildIsLocal()) {
-    el.innerHTML = `<button class="auth-signin" onclick="switchTab('guild')">Set up profile</button>`;
-  } else {
-    el.innerHTML = `<button class="auth-signin" onclick="switchTab('guild')">Sign in</button>`;
-  }
+  const guildMe = GuildAPI.profile && GuildAPI.profile();
+  const name    = (guildMe && guildMe.name) || (DB.profile && DB.profile.name) || 'You';
+  const avatar  = (DB.profile && DB.profile.avatarUrl) || '';
+  el.innerHTML = `
+    <button class="auth-me" onclick="switchTab('profile')" title="Open your profile">
+      ${avatar
+        ? `<img src="${safeUrl(avatar)}" alt="" class="avatar avatar-sm auth-avatar-img">`
+        : `<span class="avatar avatar-sm">${escHtml(initialsOf(name))}</span>`}
+      <span class="auth-name">${escHtml(name)}</span>
+    </button>`;
 }

@@ -39,6 +39,19 @@
   --accent-soft:  #E6EFE9;     /* tinted fill behind accent content       */
   --accent-ink:   #FFFFFF;     /* text ON an accent-filled surface        */
 
+  /* ── CHART — six categorical hues ─────────────────────────────────────── */
+  /* The radar and the stage/priority badges need hues that stay apart from
+     each other, which the four semantic colours cannot supply. These are the
+     only categorical set; the JS reads them through cssVar() rather than
+     carrying its own copy, which is how the old neon palette survived the
+     re-skin and kept rendering lime on white. Tuned for >=3:1 on --surface. */
+  --chart-1: #6B3FA0;   /* dsa           */
+  --chart-2: #16697A;   /* fundamentals  */
+  --chart-3: #B03A6E;   /* projects      */
+  --chart-4: #8A6212;   /* reading       */
+  --chart-5: #2E7D57;   /* consistency   */
+  --chart-6: #3F5BA9;   /* skills        */
+
   /* ── SEMANTIC STATE ───────────────────────────────────────────────────── */
   /* Accent doubles as "done / on track" — do not add a second green.       */
   --warn:      #7F5F12;   --warn-soft:   #F7EFDB;
@@ -128,6 +141,13 @@
     --rule:        #3F4147;
     --rule-strong: #4E5058;
 
+    --chart-1: #C9A5F0;
+    --chart-2: #6FC7D8;
+    --chart-3: #F094BC;
+    --chart-4: #E0BE6A;
+    --chart-5: #86C6A6;
+    --chart-6: #9DB2F0;
+
     --accent:       #86C6A6;
     --accent-hover: #9AD4B7;
     --accent-soft:  #2E4038;
@@ -166,6 +186,13 @@
 
   --rule:        #3F4147;
   --rule-strong: #4E5058;
+
+  --chart-1: #C9A5F0;
+  --chart-2: #6FC7D8;
+  --chart-3: #F094BC;
+  --chart-4: #E0BE6A;
+  --chart-5: #86C6A6;
+  --chart-6: #9DB2F0;
 
   --accent:       #86C6A6;
   --accent-hover: #9AD4B7;

@@ -1,15 +1,23 @@
-// Cache the app shell. All data is local, so once the shell is cached the app
-// works fully offline. Bump SHELL_VERSION whenever a shell file changes.
-const SHELL_VERSION = 'dj-shell-v9';
+// Cache the app shell. The shell is what makes the app openable offline; the
+// tracker itself comes from the account, with a per-account localStorage copy
+// behind it, so a cached shell plus that copy is a working offline app.
+// Bump SHELL_VERSION whenever a shell file changes.
+const SHELL_VERSION = 'dj-shell-v11';
+
+// Must match the files index.html actually loads. addAll() is atomic: one 404
+// rejects the whole install and the worker never activates, silently — which is
+// how components.css and app.css (which have never existed) kept offline mode
+// switched off while style.css was missing from the list entirely.
 const SHELL = [
   './',
   './index.html',
   './tokens.css',
   './palettes.css',
-  './components.css',
-  './app.css',
-  './neon.css',
   './quest-skin.css',
+  './style.css',
+  './guild.css',
+  './neon.css',
+  './auth.css',
   './fonts/pixelify-latin.woff2',
   './fonts/silkscreen-400-latin.woff2',
   './fonts/silkscreen-700-latin.woff2',
@@ -18,9 +26,11 @@ const SHELL = [
   './config.js',
   './supabase.js',
   './guild.js',
+  './cloud.js',
+  './github.js',
+  './auth.js',
   './render.js',
   './app.js',
-  './guild.css',
   './manifest.json'
 ];
 

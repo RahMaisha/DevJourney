@@ -139,36 +139,32 @@ function renderHome() {
       <div class="home-col">
         <div class="section-label">// GITHUB STATS</div>
         <div class="card github-card">
-          ${gh.username ? `<div style="font-family:var(--font-mono);font-size:12px;color:var(--neon-green);margin-bottom:10px">@${escHtml(gh.username)} · updated ${gh.updatedAt || '—'}</div>` : ''}
+          ${gh.username ? `
+            <div class="github-id">
+              ${gh.avatar ? `<img src="${safeUrl(gh.avatar)}" alt="" class="github-avatar">` : ''}
+              <div class="github-id-text">
+                <a href="${safeUrl('https://github.com/' + gh.username)}" target="_blank"
+                   rel="noopener noreferrer" class="github-handle">@${escHtml(gh.username)}</a>
+                <span class="github-sub">${gh.authed ? 'signed in' : 'public data'}${gh.updatedAt ? ' · ' + escHtml(gh.updatedAt) : ''}</span>
+              </div>
+            </div>` : ''}
+
           <div class="github-stats-row">
-            <div class="github-stat"><div class="github-stat-val" style="color:var(--neon-green)">${gh.commits || 0}</div><div class="github-stat-key">commits today</div></div>
-            <div class="github-stat"><div class="github-stat-val" style="color:var(--neon-yellow)">${gh.streak || 0}</div><div class="github-stat-key">day streak</div></div>
-            <div class="github-stat"><div class="github-stat-val" style="color:var(--neon-cyan)">${gh.repos || 0}</div><div class="github-stat-key">repos</div></div>
-            <div class="github-stat"><div class="github-stat-val" style="color:var(--neon-pink)">${gh.prs || 0}</div><div class="github-stat-key">open PRs</div></div>
+            <div class="github-stat"><div class="github-stat-val" style="color:var(--chart-5)">${gh.commits || 0}</div><div class="github-stat-key">commits today</div></div>
+            <div class="github-stat"><div class="github-stat-val" style="color:var(--chart-4)">${gh.streak || 0}</div><div class="github-stat-key">day streak</div></div>
+            <div class="github-stat"><div class="github-stat-val" style="color:var(--chart-2)">${gh.repos || 0}</div><div class="github-stat-key">repos</div></div>
+            <div class="github-stat"><div class="github-stat-val" style="color:var(--chart-3)">${gh.prs || 0}</div><div class="github-stat-key">open PRs</div></div>
           </div>
-          <div class="github-edit-panel">
-            <div class="github-edit-row github-username-row">
-              <label class="github-edit-label">Username</label>
-              <input id="gh-username" class="github-edit-input" value="${escHtml(gh.username || '')}" placeholder="your-github-handle">
-            </div>
-            <div class="github-edit-row">
-              <label class="github-edit-label">Commits</label>
-              <input id="gh-commits" type="number" class="github-edit-input" value="${gh.commits || 0}" min="0">
-            </div>
-            <div class="github-edit-row">
-              <label class="github-edit-label">Streak</label>
-              <input id="gh-streak" type="number" class="github-edit-input" value="${gh.streak || 0}" min="0">
-            </div>
-            <div class="github-edit-row">
-              <label class="github-edit-label">Repos</label>
-              <input id="gh-repos" type="number" class="github-edit-input" value="${gh.repos || 0}" min="0">
-            </div>
-            <div class="github-edit-row">
-              <label class="github-edit-label">PRs</label>
-              <input id="gh-prs" type="number" class="github-edit-input" value="${gh.prs || 0}" min="0">
-            </div>
+
+          <div class="github-controls">
+            <input id="gh-username" class="github-edit-input" value="${escHtml(gh.username || '')}"
+                   placeholder="your-github-handle" aria-label="GitHub username"
+                   onkeydown="if(event.key==='Enter'){event.preventDefault();githubRefresh(true)}">
+            <button id="gh-refresh" class="btn-neon" onclick="githubRefresh(true)">[ REFRESH ]</button>
           </div>
-          <button class="btn-neon" style="width:100%;margin-top:8px;font-size:12px" onclick="saveGithubStats()">[ UPDATE STATS ]</button>
+          <div id="gh-status" class="github-status" hidden></div>
+          ${gh.username && !gh.authed ? `
+            <div class="github-note">Reading public activity. Log in with GitHub to include private contributions.</div>` : ''}
         </div>
       </div>
     </div>
@@ -193,6 +189,32 @@ function renderHome() {
 
 // ── HOME INLINE RPG PROFILE ───────────────────────────────────────────────────
 
+// Canvas cannot take a var(), and neither can a colour that has to be composed
+// into an inline style. Read the token instead of keeping a second copy of the
+// palette in JS — that second copy is what kept the pre-re-skin neon alive.
+function cssVar(name, fallback) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return v || fallback || '#888';
+}
+
+const AXIS_DEFS = [
+  { key:'dsa',          label:'DSA',          token:'--chart-1' },
+  { key:'fundamentals', label:'Fundamentals', token:'--chart-2' },
+  { key:'projects',     label:'Projects',     token:'--chart-3' },
+  { key:'reading',      label:'Reading',      token:'--chart-4' },
+  { key:'consistency',  label:'Consistency',  token:'--chart-5' },
+  { key:'skills',       label:'Skills',       token:'--chart-6' },
+];
+
+const CHAR_CLASSES = {
+  dsa:          { title: 'Algorithm Slayer', icon: '⚔️' },
+  fundamentals: { title: 'System Architect', icon: '🏛️' },
+  projects:     { title: 'Ship Master',      icon: '🚀' },
+  reading:      { title: 'Lore Keeper',      icon: '📖' },
+  consistency:  { title: 'Iron Coder',       icon: '🔥' },
+  skills:       { title: 'Skill Collector',  icon: '💎' },
+};
+
 function getHomeProfileStats() {
   const streak = getStreak();
   const overrides = DB.profileOverrides || {};
@@ -211,163 +233,163 @@ function getHomeProfileStats() {
     reading: Math.round((booksPct + Math.round(papersDone / papersTotal * 100)) / 2),
     consistency: streakScore, skills: jobSkillAvg
   };
-  const AXES = [
-    { key:'dsa',          label:'DSA',          color:'#c96fff' },
-    { key:'fundamentals', label:'Fundamentals',  color:'#00eeff' },
-    { key:'projects',     label:'Projects',      color:'#ff4d8d' },
-    { key:'reading',      label:'Reading',       color:'#ffe44d' },
-    { key:'consistency',  label:'Consistency',   color:'#4dff91' },
-    { key:'skills',       label:'Skills',        color:'#c96fff' },
-  ];
-  return AXES.map(a => {
+  return AXIS_DEFS.map(a => {
     const auto   = rawMap[a.key] || 0;
     const weight = overrides[a.key] !== undefined ? parseFloat(overrides[a.key]) : 1;
-    return { ...a, auto, weight, val: Math.min(100, Math.round(auto * weight)) };
+    return { ...a, color: cssVar(a.token), auto, weight,
+             val: Math.min(100, Math.round(auto * weight)) };
   });
 }
 
-function renderHomeProfile() {
-  const prof = DB.profile || {};
+// ── SHARED CHARACTER SHEET ───────────────────────────────────────────────────
+// Home and Profile render the same three panels. They were two hand-maintained
+// copies, which is why their markup had already drifted apart. One source now;
+// the only differences either caller gets are the canvas id and the legend
+// class Home needs for its live-update hook.
+
+const XP_LVL    = [0,100,250,500,900,1400,2100,3000,4200,5800,8000];
+const LVL_NAMES = ['Newbie','Initiate','Coder','Builder','Hacker','Architect','Wizard','Master','Legend','Phantom','Ghost'];
+
+function charVitals() {
+  const prof  = DB.profile || {};
   const xp    = prof.xp    || 0;
   const level = prof.level || 1;
-  const XP_LVL    = [0,100,250,500,900,1400,2100,3000,4200,5800,8000];
-  const LVL_NAMES = ['Newbie','Initiate','Coder','Builder','Hacker','Architect','Wizard','Master','Legend','Phantom','Ghost'];
   const xpCur  = XP_LVL[level - 1] || 0;
   const xpNext = XP_LVL[level]     || 8000;
-  const xpPct  = Math.min(100, Math.round((xp - xpCur) / (xpNext - xpCur) * 100));
-  const levelName = LVL_NAMES[level - 1] || 'Ghost';
   const streak = getStreak();
-  const statVals = getHomeProfileStats();
-  const dominant = statVals.reduce((best, s) => s.val > best.val ? s : best, statVals[0]);
-  const CLASS_MAP = {
-    dsa:          { title: 'Algorithm Slayer',  icon: '⚔️' },
-    fundamentals: { title: 'System Architect',  icon: '🏛️' },
-    projects:     { title: 'Ship Master',       icon: '🚀' },
-    reading:      { title: 'Lore Keeper',       icon: '📖' },
-    consistency:  { title: 'Iron Coder',        icon: '🔥' },
-    skills:       { title: 'Skill Collector',   icon: '💎' },
-  };
-  const charClass = CLASS_MAP[dominant.key] || { title: 'Unknown Hero', icon: '❓' };
   const hp     = Math.min(5, Math.max(0, streak));
-  const hearts = Array.from({length:5}, (_,i) => i < hp ? '♥' : '♡').join('');
-  const logCount = Object.values(DB.logs || {}).reduce((n,arr) => n + arr.length, 0);
+  return {
+    prof, xp, level, xpCur, xpNext, streak, hp,
+    xpPct: Math.min(100, Math.round((xp - xpCur) / (xpNext - xpCur) * 100)),
+    levelName: LVL_NAMES[level - 1] || 'Ghost',
+    hearts: Array.from({length:5}, (_,i) => i < hp ? '♥' : '♡').join(''),
+    logCount: Object.values(DB.logs || {}).reduce((n,arr) => n + arr.length, 0),
+  };
+}
 
+function charCard(v, statVals) {
+  const dominant   = statVals.reduce((best, s) => s.val > best.val ? s : best, statVals[0]);
+  const charClass  = CHAR_CLASSES[dominant.key] || { title: 'Unknown Hero', icon: '❓' };
+  const avatar     = v.prof.avatarUrl || 'https://api.dicebear.com/9.x/pixel-art/svg?seed=devjourney';
+  return `
+    <div class="char-card">
+      <div class="char-frame">
+        <div class="char-avatar-wrap">
+          <div class="char-avatar">
+            <img src="${safeUrl(avatar)}" alt="" class="char-avatar-img">
+          </div>
+          <div class="char-avatar-ring"></div>
+        </div>
+      </div>
+      <div class="char-class-icon">${charClass.icon}</div>
+      <div class="char-name">${escHtml(v.prof.name || 'Dev')}</div>
+      <div class="char-class-title">${escHtml(charClass.title)}</div>
+      <div class="char-level-badge">LEVEL ${v.level} &nbsp;·&nbsp; ${escHtml(v.levelName)}</div>
+      <div class="char-xp-bar-wrap">
+        <div class="char-xp-label-row">
+          <span class="char-xp-label">XP</span>
+          <span class="char-xp-val">${v.xp} / ${v.xpNext}</span>
+        </div>
+        <div class="char-xp-track">
+          <div class="char-xp-fill" style="width:${v.xpPct}%"></div>
+          <div class="char-xp-glow" style="left:${v.xpPct}%"></div>
+        </div>
+        <div class="char-xp-sub">${Math.max(0, v.xpNext - v.xp)} XP to next level</div>
+      </div>
+      <div class="char-hp-row">
+        <span class="char-hp-label">HP</span>
+        <span class="char-hearts">${v.hearts}</span>
+        <span class="char-hp-val">${v.hp}/5</span>
+      </div>
+      <div class="char-hp-sub">from ${v.streak}-day streak</div>
+    </div>`;
+}
+
+function battleRecord(v) {
+  const learn = getTotalLearningDone();
+  const rows = [
+    ['DSA Solved',       `${getTotalNeetSolved()} / 150`,                       'var(--chart-1)'],
+    ['Fundamentals',     `${learn.done} / ${learn.total}`,                      'var(--chart-2)'],
+    ['Projects Shipped', `${getProjectsDone()} / ${DB.projects.length}`,        'var(--chart-3)'],
+    ['Books Active',     DB.books.filter(b=>b.read>0&&b.read<b.total).length,   'var(--chart-4)'],
+    ['Papers Read',      DB.research.filter(r=>r.status==='done').length,       'var(--chart-5)'],
+    ['Activity Logs',    v.logCount,                                            'var(--chart-6)'],
+    ['Total XP',         v.xp,                                                  'var(--chart-1)'],
+    ['Joined',           v.prof.joinDate || 'unknown',                          'var(--text3)'],
+  ];
+  return `
+    <div class="char-stats-card">
+      <div class="char-stats-title">// BATTLE RECORD</div>
+      ${rows.map(([k, val, col]) => `
+        <div class="char-stat-row">
+          <span class="char-stat-key">${k}</span>
+          <span class="char-stat-val" style="color:${col}">${escHtml(String(val))}</span>
+        </div>`).join('')}
+    </div>`;
+}
+
+function strengthRadar(statVals, canvasId, valClassPrefix) {
+  return `
+    <div class="radar-card">
+      <div class="radar-card-header">
+        <div class="radar-title">// STRENGTH RADAR</div>
+      </div>
+      <div class="radar-canvas-wrap">
+        <canvas id="${canvasId}" width="400" height="400" role="img"
+                aria-label="Strength radar: ${statVals.map(s => `${s.label} ${s.val} percent`).join(', ')}"></canvas>
+      </div>
+      <div class="radar-legend">
+        ${statVals.map(s => `
+          <div class="radar-legend-item">
+            <div class="radar-legend-dot" style="background:${s.color};box-shadow:0 0 6px ${s.color}"></div>
+            <span class="radar-legend-label">${s.label}</span>
+            <span class="radar-legend-val ${valClassPrefix ? valClassPrefix + s.key : ''}">${s.val}%</span>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+function weightOverride(statVals) {
+  return `
+    <div class="radar-weights-card">
+      <div class="radar-card-header">
+        <div class="radar-title">// WEIGHT OVERRIDE</div>
+      </div>
+      <div class="radar-weights-grid">
+        ${statVals.map(s => `
+          <div class="radar-weight-row">
+            <div class="radar-weight-label"><i class="badge-dot" style="background:${s.color}"></i>${s.label}</div>
+            <div class="radar-weight-bar-wrap">
+              <input type="range" min="0" max="2" step="0.1"
+                value="${s.weight}"
+                class="cp-range radar-weight-slider"
+                aria-label="${s.label} weight"
+                style="--thumb-color:${s.color}"
+                oninput="updateProfileWeight('${s.key}',this.value);document.getElementById('pw-val-${s.key}').textContent=parseFloat(this.value).toFixed(1)+'x'">
+            </div>
+            <span class="radar-weight-val" id="pw-val-${s.key}">${s.weight.toFixed(1)}x</span>
+            <span class="radar-auto-val" title="auto-calculated">${s.auto}%</span>
+          </div>`).join('')}
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn-ghost-sm" style="flex:1" onclick="resetProfileWeights()">[ reset weights ]</button>
+      </div>
+    </div>`;
+}
+
+function renderHomeProfile() {
+  const v        = charVitals();
+  const statVals = getHomeProfileStats();
   return `
     <div class="section-label" style="margin-top:28px">// CHARACTER SHEET</div>
     <div class="profile-layout home-profile-layout" style="margin-bottom:32px">
-
       <div class="profile-left">
-        <div class="char-card">
-          <div class="char-frame">
-            <div class="char-avatar-wrap">
-              <div class="char-avatar">
-                <img src="${prof.avatarUrl || 'https://api.dicebear.com/9.x/pixel-art/svg?seed=devjourney'}"
-                     alt="avatar" class="char-avatar-img">
-              </div>
-              <div class="char-avatar-ring"></div>
-            </div>
-          </div>
-          <div class="char-class-icon">${charClass.icon}</div>
-          <div class="char-name">${escHtml(prof.name || 'Dev')}</div>
-          <div class="char-class-title">${charClass.title}</div>
-          <div class="char-level-badge">LEVEL ${level} &nbsp;·&nbsp; ${levelName}</div>
-          <div class="char-xp-bar-wrap">
-            <div class="char-xp-label-row">
-              <span class="char-xp-label">XP</span>
-              <span class="char-xp-val">${xp} / ${xpNext}</span>
-            </div>
-            <div class="char-xp-track">
-              <div class="char-xp-fill" style="width:${xpPct}%"></div>
-              <div class="char-xp-glow" style="left:${xpPct}%"></div>
-            </div>
-            <div class="char-xp-sub">${Math.max(0, xpNext - xp)} XP to next level</div>
-          </div>
-          <div class="char-hp-row">
-            <span class="char-hp-label">HP</span>
-            <span class="char-hearts">${hearts}</span>
-            <span class="char-hp-val">${hp}/5</span>
-          </div>
-          <div class="char-hp-sub">from ${streak}-day streak</div>
-        </div>
-
-        <div class="char-stats-card">
-          <div class="char-stats-title">// BATTLE RECORD</div>
-          <div class="char-stat-row">
-            <span class="char-stat-key">DSA Solved</span>
-            <span class="char-stat-val" style="color:var(--neon-purple)">${getTotalNeetSolved()} / 150</span>
-          </div>
-          <div class="char-stat-row">
-            <span class="char-stat-key">Fundamentals</span>
-            <span class="char-stat-val" style="color:var(--neon-cyan)">${getTotalLearningDone().done} / ${getTotalLearningDone().total}</span>
-          </div>
-          <div class="char-stat-row">
-            <span class="char-stat-key">Projects Shipped</span>
-            <span class="char-stat-val" style="color:var(--neon-pink)">${getProjectsDone()} / ${DB.projects.length}</span>
-          </div>
-          <div class="char-stat-row">
-            <span class="char-stat-key">Books Active</span>
-            <span class="char-stat-val" style="color:var(--neon-yellow)">${DB.books.filter(b=>b.read>0&&b.read<b.total).length}</span>
-          </div>
-          <div class="char-stat-row">
-            <span class="char-stat-key">Papers Read</span>
-            <span class="char-stat-val" style="color:var(--neon-green)">${DB.research.filter(r=>r.status==='done').length}</span>
-          </div>
-          <div class="char-stat-row">
-            <span class="char-stat-key">Activity Logs</span>
-            <span class="char-stat-val" style="color:var(--neon-purple)">${logCount}</span>
-          </div>
-          <div class="char-stat-row">
-            <span class="char-stat-key">Total XP</span>
-            <span class="char-stat-val" style="color:var(--neon-cyan)">${xp}</span>
-          </div>
-          <div class="char-stat-row">
-            <span class="char-stat-key">Joined</span>
-            <span class="char-stat-val" style="color:var(--text3)">${prof.joinDate || 'unknown'}</span>
-          </div>
-        </div>
+        ${charCard(v, statVals)}
+        ${battleRecord(v)}
       </div>
-
       <div class="profile-right">
-        <div class="radar-card">
-          <div class="radar-card-header">
-            <div class="radar-title">// STRENGTH RADAR</div>
-          </div>
-          <div class="radar-canvas-wrap">
-            <canvas id="home-radar" width="400" height="400"></canvas>
-          </div>
-          <div class="radar-legend">
-            ${statVals.map(s => `
-              <div class="radar-legend-item">
-                <div class="radar-legend-dot" style="background:${s.color};box-shadow:0 0 6px ${s.color}"></div>
-                <span class="radar-legend-label">${s.label}</span>
-                <span class="radar-legend-val home-radar-val-${s.key}">${s.val}%</span>
-              </div>`).join('')}
-          </div>
-        </div>
-
-        <div class="radar-weights-card">
-          <div class="radar-card-header">
-            <div class="radar-title">// WEIGHT OVERRIDE</div>
-          </div>
-          <div class="radar-weights-grid">
-            ${statVals.map(s => `
-              <div class="radar-weight-row">
-                <div class="radar-weight-label"><i class="badge-dot" style="background:${s.color}"></i>${s.label}</div>
-                <div class="radar-weight-bar-wrap">
-                  <input type="range" min="0" max="2" step="0.1"
-                    value="${s.weight}"
-                    class="cp-range radar-weight-slider"
-                    style="--thumb-color:${s.color}"
-                    oninput="updateProfileWeight('${s.key}',this.value);document.getElementById('pw-val-${s.key}').textContent=parseFloat(this.value).toFixed(1)+'x'">
-                </div>
-                <span class="radar-weight-val" id="pw-val-${s.key}">${s.weight.toFixed(1)}x</span>
-                <span class="radar-auto-val" title="auto-calculated">${s.auto}%</span>
-              </div>`).join('')}
-          </div>
-          <div style="display:flex;gap:8px;margin-top:14px">
-            <button class="btn-ghost-sm" style="flex:1" onclick="resetProfileWeights()">[ reset weights ]</button>
-          </div>
-        </div>
+        ${strengthRadar(statVals, 'home-radar', 'home-radar-val-')}
+        ${weightOverride(statVals)}
       </div>
     </div>
   `;
@@ -395,7 +417,8 @@ function renderCalendar() {
     const isToday = dStr === todayStr;
     const isSelected = dStr === selectedStr;
     const cls = ['cal-day', isToday?'today':'', hasLog?'has-log':'', isSelected?'selected':''].filter(Boolean).join(' ');
-    days += `<div class="${cls}" onclick="selectCalDay('${dStr}')">${d}</div>`;
+    days += `<button type="button" class="${cls}" onclick="selectCalDay('${dStr}')"
+               aria-pressed="${isSelected}" aria-label="${formatDate(dStr)}${hasLog ? ', has activity' : ''}">${d}</button>`;
   }
 
   const logsForDay = DB.logs[selectedStr] || [];
@@ -491,13 +514,13 @@ function renderDSA() {
           </div>
           <span class="neet-cat-name">${escHtml(cat.cat)}</span>
           <div class="neet-actions">
-            <span class="badge"><i class="badge-dot" style="background:${cat.color}"></i>${cat.solved}/${cat.total}</span>
+            <span class="badge"><i class="badge-dot" style="background:${catColor(idx)}"></i>${cat.solved}/${cat.total}</span>
             <button class="btn-icon" onclick="editNeetCat(${idx})">Edit</button>
             <button class="btn-icon danger" onclick="deleteNeetCat(${idx})">Del</button>
           </div>
         </div>
         <div class="progress-wrap" style="margin:8px 0">
-          <div class="progress-fill" style="width:${p}%;background:${cat.color};box-shadow:0 0 8px ${cat.color}60"></div>
+          <div class="progress-fill" style="width:${p}%;background:${catColor(idx)};box-shadow:0 0 8px ${catColor(idx)}60"></div>
         </div>
         <div class="neet-controls">
           <button class="counter-btn" onclick="changeSolved('${cat.id}',-1)">−</button>
@@ -586,7 +609,9 @@ function renderLearning() {
 
     html += `
       <div class="card phase-card">
-        <div class="phase-header" onclick="togglePhase(${pi})">
+        <div class="phase-header" onclick="togglePhase(${pi})" role="button" tabindex="0"
+             aria-expanded="${isOpen ? 'true' : 'false'}"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togglePhase(${pi})}">
           <span class="phase-toggle">${isOpen?'▼':'▶'}</span>
           <span class="phase-title">${escHtml(phase.phase)}</span>
           <div class="phase-meta">
@@ -654,26 +679,35 @@ function renderLearnItem(pi, ii, item) {
 window._projDetailId  = null;
 window._projViewMode  = 'board';
 
+// `col` is composed into inline styles, so it has to be a value rather than a
+// var() — but it still resolves from the token set, not a literal. Stage and
+// priority are states, so they take the semantic colours; area is a category,
+// so it takes the categorical ones.
 const STAGE_CFG = {
-  idea:    { label: '💡 IDEA',        cls: 'badge-purple', col: '#b44bff' },
-  wip:     { label: '⚡ IN PROGRESS', cls: 'badge-amber',  col: '#ffd60a' },
-  review:  { label: '👁 REVIEW',      cls: 'badge-blue',   col: '#5bc4ff' },
-  done:    { label: '✅ DONE',         cls: 'badge-green',  col: '#39ff14' },
-  paused:  { label: '⏸ PAUSED',       cls: 'badge-gray',   col: '#6a6080' },
+  idea:    { label: '💡 IDEA',        cls: 'badge-purple', token: '--chart-1' },
+  wip:     { label: '⚡ IN PROGRESS', cls: 'badge-amber',  token: '--warn'    },
+  review:  { label: '👁 REVIEW',      cls: 'badge-blue',   token: '--info'    },
+  done:    { label: '✅ DONE',         cls: 'badge-green',  token: '--accent'  },
+  paused:  { label: '⏸ PAUSED',       cls: 'badge-gray',   token: '--muted'   },
 };
 
 const TODO_PRIO_CFG = {
-  high: { label: '!!', col: '#ff2d78' },
-  mid:  { label: '!',  col: '#ffd60a' },
-  low:  { label: '·',  col: '#6a6080' },
+  high: { label: '!!', token: '--danger' },
+  mid:  { label: '!',  token: '--warn'   },
+  low:  { label: '·',  token: '--muted'  },
 };
 
 const AREA_CFG = {
-  Projects:  { icon: '🚀', col: '#b44bff' },
-  Areas:     { icon: '🗺', col: '#00f5ff' },
-  Resources: { icon: '📦', col: '#ffd60a' },
-  Archive:   { icon: '🗄', col: '#6a6080' },
+  Projects:  { icon: '🚀', token: '--chart-1' },
+  Areas:     { icon: '🗺', token: '--chart-2' },
+  Resources: { icon: '📦', token: '--chart-4' },
+  Archive:   { icon: '🗄', token: '--muted'   },
 };
+
+// Categories are decorative rotation, not meaning — derive the hue from the
+// row's position so the set stays inside the palette instead of being frozen
+// at whatever literal was current when the row was created.
+function catColor(i) { return cssVar('--chart-' + ((i % 6) + 1)); }
 
 function renderProjects() {
   if (window._projDetailId) {
@@ -721,7 +755,7 @@ function renderBoardColumns() {
     const projects = DB.projects.filter(p => p.stage === stage);
     html += `
       <div class="kanban-col">
-        <div class="kanban-col-header" style="border-top-color:${cfg.col}">
+        <div class="kanban-col-header" style="border-top-color:${cssVar(cfg.token)}">
           <span class="kanban-col-label">${cfg.label}</span>
           <span class="kanban-count">${projects.length}</span>
         </div>
@@ -734,9 +768,10 @@ function renderBoardColumns() {
       const pct = totalTodos ? Math.round(doneTodos/totalTodos*100) : 0;
       const areaCfg = AREA_CFG[p.area] || AREA_CFG['Projects'];
       html += `
-        <div class="kanban-card" onclick="openProjectDetail('${p.id}')">
+        <div class="kanban-card" onclick="openProjectDetail('${p.id}')" role="button" tabindex="0"
+             onkeydown="if(event.key==='Enter'){event.preventDefault();openProjectDetail('${p.id}')}">
           <div class="kc-top">
-            <span class="kc-area"><i class="badge-dot" style="background:${areaCfg.col}"></i>${areaCfg.icon} ${escHtml(p.area)}</span>
+            <span class="kc-area"><i class="badge-dot" style="background:${cssVar(areaCfg.token)}"></i>${areaCfg.icon} ${escHtml(p.area)}</span>
             <div class="item-actions" onclick="event.stopPropagation()">
               <button class="btn-icon danger" onclick="deleteProject(${idx})">✕</button>
             </div>
@@ -747,7 +782,7 @@ function renderBoardColumns() {
           ${totalTodos ? `
           <div class="kc-footer">
             <div class="kc-progress-wrap">
-              <div class="kc-progress-fill" style="width:${pct}%;background:${cfg.col}"></div>
+              <div class="kc-progress-fill" style="width:${pct}%;background:${cssVar(cfg.token)}"></div>
             </div>
             <span class="kc-pct">${doneTodos}/${totalTodos}</span>
           </div>` : ''}
@@ -777,7 +812,8 @@ function renderProjectList() {
       const totalTodos = (p.todos||[]).length;
       const pct = totalTodos ? Math.round(doneTodos/totalTodos*100) : 0;
       html += `
-        <div class="proj-list-row card" onclick="openProjectDetail('${p.id}')" style="cursor:pointer">
+        <div class="proj-list-row card" onclick="openProjectDetail('${p.id}')" style="cursor:pointer" role="button" tabindex="0"
+           onkeydown="if(event.key==='Enter'){event.preventDefault();openProjectDetail('${p.id}')}">
           <div style="display:flex;align-items:center;gap:10px">
             <div class="priority-arrows" onclick="event.stopPropagation()">
               <button class="prio-btn" onclick="moveProject(${idx},-1)">▲</button>
@@ -799,7 +835,7 @@ function renderProjectList() {
               <button class="btn-icon danger" onclick="deleteProject(${idx})">Del</button>
             </div>
           </div>
-          ${totalTodos ? `<div class="progress-wrap" style="margin-top:8px"><div class="progress-fill" style="width:${pct}%;background:${cfg.col}"></div></div>` : ''}
+          ${totalTodos ? `<div class="progress-wrap" style="margin-top:8px"><div class="progress-fill" style="width:${pct}%;background:${cssVar(cfg.token)}"></div></div>` : ''}
         </div>`;
     });
   });
@@ -837,7 +873,9 @@ function renderProjectDetail(idx) {
       <div class="proj-images-grid">
         ${(p.images||[]).map((img, ii) => `
           <div class="proj-img-wrap">
-            <img src="${img.data}" alt="${escHtml(img.name)}" class="proj-img" onclick="previewImage(${idx},${ii})">
+            <img src="${img.data}" alt="${escHtml(img.name)}" class="proj-img" role="button" tabindex="0"
+                 onclick="previewImage(${idx},${ii})"
+                 onkeydown="if(event.key==='Enter'){previewImage(${idx},${ii})}">
             <button class="proj-img-del" onclick="deleteProjectImage(${idx},${ii})">✕</button>
             <div class="proj-img-name">${escHtml(img.name)}</div>
           </div>`).join('')}
@@ -856,7 +894,7 @@ function renderProjectDetail(idx) {
     <div class="detail-layout">
       <div class="detail-main">
         <div class="detail-hero">
-          <div class="detail-area" style="color:${areaCfg.col}">${areaCfg.icon} ${escHtml(p.area)}</div>
+          <div class="detail-area" style="color:${cssVar(areaCfg.token)}">${areaCfg.icon} ${escHtml(p.area)}</div>
           <h1 class="detail-title">${escHtml(p.name)}</h1>
           ${p.goal ? `<div class="detail-goal">🎯 ${escHtml(p.goal)}</div>` : ''}
           <div class="detail-badges">
@@ -872,7 +910,7 @@ function renderProjectDetail(idx) {
             <span class="detail-section-label">📋 TASKS — ${doneTodos}/${totalTodos} · ${pct}%</span>
           </div>
           <div class="progress-wrap" style="height:8px;margin-bottom:16px">
-            <div class="progress-fill" style="width:${pct}%;background:${cfg.col};box-shadow:0 0 10px ${cfg.col}80"></div>
+            <div class="progress-fill" style="width:${pct}%;background:${cssVar(cfg.token)};box-shadow:0 0 10px ${cssVar(cfg.token)}80"></div>
           </div>
         </div>` : ''}
 
@@ -926,11 +964,12 @@ function renderProjectDetail(idx) {
             </select>
           </div>
           ${p.dueDate ? `<div class="meta-row"><span class="meta-key">DUE</span><span class="meta-val">${p.dueDate}</span></div>` : ''}
-          ${p.repo ? `<div class="meta-row"><span class="meta-key">REPO</span><a href="${escHtml(p.repo)}" target="_blank" class="resource-link" style="font-size:12px">↗ open</a></div>` : ''}
+          ${p.repo ? `<div class="meta-row"><span class="meta-key">REPO</span><a href="${safeUrl(p.repo)}" target="_blank" rel="noopener noreferrer" class="resource-link" style="font-size:12px">↗ open</a></div>` : ''}
           <div class="meta-row" style="align-items:flex-start">
             <span class="meta-key">TAGS</span>
             <div class="tag-editor">
-              ${(p.tags||[]).map((t,ti)=>`<span class="proj-tag" onclick="removeProjectTag(${idx},${ti})">${escHtml(t)} ✕</span>`).join('')}
+              ${(p.tags||[]).map((t,ti)=>`<button type="button" class="proj-tag" onclick="removeProjectTag(${idx},${ti})"
+                       aria-label="Remove tag ${escHtml(t)}">${escHtml(t)} ✕</button>`).join('')}
               <button class="btn-ghost-xs" onclick="addProjectTag(${idx})">+ tag</button>
             </div>
           </div>
@@ -940,7 +979,7 @@ function renderProjectDetail(idx) {
           <div class="meta-card-title">🔗 LINKS</div>
           ${(p.links||[]).map((lk, li) => `
             <div class="link-row" style="margin-bottom:4px">
-              <a href="${escHtml(lk.url)}" target="_blank" class="resource-link">↗ ${escHtml(lk.label||lk.url)}</a>
+              <a href="${safeUrl(lk.url)}" target="_blank" rel="noopener noreferrer" class="resource-link">↗ ${escHtml(lk.label||lk.url)}</a>
               <button class="btn-icon-sm" onclick="deleteProjectLink(${idx},${li})">✕</button>
             </div>`).join('')}
           <button class="btn-ghost-sm" style="margin-top:6px;width:100%" onclick="addProjectLink(${idx})">+ add link</button>
@@ -952,7 +991,9 @@ function renderProjectDetail(idx) {
           <div class="sidebar-images">
             ${p.images.map((img, ii) => `
               <div class="sidebar-img-wrap">
-                <img src="${img.data}" class="sidebar-img" onclick="previewImage(${idx},${ii})">
+                <img src="${img.data}" alt="${escHtml(img.name)}" class="sidebar-img" role="button" tabindex="0"
+                 onclick="previewImage(${idx},${ii})"
+                 onkeydown="if(event.key==='Enter'){previewImage(${idx},${ii})}">
               </div>`).join('')}
           </div>
         </div>` : ''}
@@ -977,7 +1018,7 @@ function renderTodoItem(projIdx, todoIdx, t) {
       <div class="todo-main-row">
         <input type="checkbox" class="cp-check" ${t.done?'checked':''}
           onchange="toggleProjectTodo(${projIdx},${todoIdx},this.checked)">
-        <span class="todo-prio-dot" style="color:${prioCfg.col}" title="${t.priority}">${prioCfg.label}</span>
+        <span class="todo-prio-dot" style="color:${cssVar(prioCfg.token)}" title="${t.priority}">${prioCfg.label}</span>
         <span class="todo-text-rich">${escHtml(t.text)}</span>
         ${t.dueDate ? `<span class="todo-due">${t.dueDate}</span>` : ''}
         <div class="item-actions">
@@ -1009,19 +1050,23 @@ function renderSimpleMarkdown(text) {
 
 function renderSkills() {
   function skillSection(list, key) {
-    return list.slice().sort((a,b) => a.priority - b.priority).map((s, i) => `
+    // Address rows by id, never by their position in this sorted copy — the
+    // handlers operate on DB.skills[key], which is in a different order.
+    return list.slice().sort((a,b) => a.priority - b.priority).map((s, i, all) => `
       <div class="card skill-card">
         <div class="skill-header">
           <div class="priority-arrows">
-            <button class="prio-btn" onclick="moveSkill('${key}',${i},-1)">▲</button>
-            <button class="prio-btn" onclick="moveSkill('${key}',${i},1)">▼</button>
+            <button class="prio-btn" onclick="moveSkill('${key}','${s.id}',-1)"
+                    ${i === 0 ? 'disabled' : ''} aria-label="Move ${escHtml(s.name)} up">▲</button>
+            <button class="prio-btn" onclick="moveSkill('${key}','${s.id}',1)"
+                    ${i === all.length - 1 ? 'disabled' : ''} aria-label="Move ${escHtml(s.name)} down">▼</button>
           </div>
           <div class="skill-info">
             <span class="skill-name">${escHtml(s.name)}</span>
             <div class="item-actions">
-              <span class="badge badge-purple skill-pct" id="skill-pct-${key}-${i}">${s.level}%</span>
-              <button class="btn-icon" onclick="editSkill('${key}',${i})">Edit</button>
-              <button class="btn-icon danger" onclick="deleteSkill('${key}',${i})">Del</button>
+              <span class="badge badge-purple skill-pct" id="skill-pct-${key}-${s.id}">${s.level}%</span>
+              <button class="btn-icon" onclick="editSkill('${key}','${s.id}')">Edit</button>
+              <button class="btn-icon danger" onclick="deleteSkill('${key}','${s.id}')">Del</button>
             </div>
           </div>
         </div>
@@ -1029,7 +1074,8 @@ function renderSkills() {
           <div class="progress-fill" style="width:${s.level}%;background:var(--neon-purple);box-shadow:0 0 8px var(--neon-purple)60"></div>
         </div>
         <input type="range" min="0" max="100" value="${s.level}" class="cp-range"
-          oninput="updateSkillLevel('${key}',${i},this.value)">
+          aria-label="${escHtml(s.name)} level"
+          oninput="updateSkillLevel('${key}','${s.id}',this.value)">
         ${s.note?`<div class="item-meta" style="margin-top:6px">${escHtml(s.note)}</div>`:''}
       </div>`).join('');
   }
@@ -1085,7 +1131,7 @@ function renderResearch() {
           <div class="research-info">
             <div class="research-title">${escHtml(r.title)}</div>
             <div class="item-meta">${escHtml(r.authors)}</div>
-            ${r.url?`<a href="${escHtml(r.url)}" target="_blank" class="resource-link">→ open paper</a>`:''}
+            ${r.url?`<a href="${safeUrl(r.url)}" target="_blank" rel="noopener noreferrer" class="resource-link">→ open paper</a>`:''}
           </div>
           <div class="item-actions">
             <span class="badge ${statusColors[r.status]}">${statusLabel[r.status]}</span>
@@ -1285,13 +1331,25 @@ function renderSettings() {
       <div class="settings-card">
         <div class="settings-card-title" style="color:var(--neon-pink)">⚠️ DATA</div>
         <div class="settings-row">
-          <div><div class="settings-label">Export backup</div></div>
-          <button class="btn-neon" style="font-size:12px;white-space:nowrap" onclick="exportData()">[ ↓ EXPORT ]</button>
+          <div>
+            <div class="settings-label">Backup</div>
+            <div class="settings-hint">Stored in this browser only — clearing site data erases it.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+            <button class="btn-neon" style="font-size:12px;white-space:nowrap" onclick="exportData()">[ ↓ EXPORT ]</button>
+            <button class="btn-neon" style="font-size:12px;white-space:nowrap" onclick="openImportData()">[ ↑ IMPORT ]</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-label">Storage used</div>
+            <div class="settings-hint">${storageUsedLabel()}</div>
+          </div>
         </div>
         <div class="settings-row">
           <div><div class="settings-label" style="color:var(--neon-pink)">Reset all data</div></div>
           <button class="btn-neon" style="font-size:12px;border-color:var(--neon-pink);color:var(--neon-pink);white-space:nowrap"
-            onclick="if(confirm('Delete ALL data? This cannot be undone.')) { localStorage.removeItem('devjourney_v4'); location.reload(); }">
+            onclick="resetAllData()">
             [ RESET ]
           </button>
         </div>
@@ -1307,67 +1365,8 @@ function renderSettings() {
 // ── PROFILE (RPG CHARACTER SHEET) ─────────────────────────────────────────────
 
 function renderProfile() {
-  const prof = DB.profile || {};
-  const xp    = prof.xp    || 0;
-  const level = prof.level || 1;
-  const XP_LVL    = [0,100,250,500,900,1400,2100,3000,4200,5800,8000];
-  const LVL_NAMES = ['Newbie','Initiate','Coder','Builder','Hacker','Architect','Wizard','Master','Legend','Phantom','Ghost'];
-  const xpCur  = XP_LVL[level - 1] || 0;
-  const xpNext = XP_LVL[level]     || 8000;
-  const xpPct  = Math.min(100, Math.round((xp - xpCur) / (xpNext - xpCur) * 100));
-  const levelName = LVL_NAMES[level - 1] || 'Ghost';
-  const streak = getStreak();
-
-  const overrides = DB.profileOverrides || {};
-
-  function autoStat(key) {
-    const learn = getTotalLearningDone();
-    const neetPct  = Math.round(getTotalNeetSolved() / 150 * 100);
-    const learnPct = learn.total ? Math.round(learn.done / learn.total * 100) : 0;
-    const projDone = getProjectsDone();
-    const projTotal = DB.projects.length || 1;
-    const booksPct = DB.books.length ? Math.round(DB.books.reduce((s,b) => s + (b.read/Math.max(b.total,1)), 0) / DB.books.length * 100) : 0;
-    const papersDone = DB.research.filter(r => r.status === 'done').length;
-    const papersTotal = DB.research.length || 1;
-    const streakScore = Math.min(100, streak * 10);
-    const jobSkillAvg = DB.skills.job.length ? Math.round(DB.skills.job.reduce((s,sk) => s + sk.level, 0) / DB.skills.job.length) : 0;
-    const map = {
-      dsa: neetPct, fundamentals: learnPct,
-      projects: Math.round(projDone / projTotal * 100),
-      reading: Math.round((booksPct + Math.round(papersDone / papersTotal * 100)) / 2),
-      consistency: streakScore, skills: jobSkillAvg,
-    };
-    return map[key] || 0;
-  }
-
-  const AXES = [
-    { key: 'dsa',          label: 'DSA',          color: '#c96fff' },
-    { key: 'fundamentals', label: 'Fundamentals',  color: '#00eeff' },
-    { key: 'projects',     label: 'Projects',      color: '#ff4d8d' },
-    { key: 'reading',      label: 'Reading',       color: '#ffe44d' },
-    { key: 'consistency',  label: 'Consistency',   color: '#4dff91' },
-    { key: 'skills',       label: 'Skills',        color: '#c96fff' },
-  ];
-
-  const statVals = AXES.map(a => {
-    const auto   = autoStat(a.key);
-    const weight = overrides[a.key] !== undefined ? parseFloat(overrides[a.key]) : 1;
-    return { ...a, auto, weight, val: Math.min(100, Math.round(auto * weight)) };
-  });
-
-  const dominant = statVals.reduce((best, s) => s.val > best.val ? s : best, statVals[0]);
-  const CLASS_MAP = {
-    dsa:          { title: 'Algorithm Slayer',   icon: '⚔️' },
-    fundamentals: { title: 'System Architect',   icon: '🏛️' },
-    projects:     { title: 'Ship Master',        icon: '🚀' },
-    reading:      { title: 'Lore Keeper',        icon: '📖' },
-    consistency:  { title: 'Iron Coder',         icon: '🔥' },
-    skills:       { title: 'Skill Collector',    icon: '💎' },
-  };
-  const charClass = CLASS_MAP[dominant.key] || { title: 'Unknown Hero', icon: '❓' };
-  const hp = Math.min(5, Math.max(0, streak));
-  const hearts = Array.from({length:5}, (_,i) => i < hp ? '♥' : '♡').join('');
-  const logCount = Object.values(DB.logs || {}).reduce((n,arr) => n + arr.length, 0);
+  const v        = charVitals();
+  const statVals = getHomeProfileStats();
 
   document.getElementById('tab-profile').innerHTML = `
     ${renderPageBanner('CHARACTER SHEET')}
@@ -1382,93 +1381,12 @@ function renderProfile() {
 
     <div class="profile-layout">
       <div class="profile-left">
-        <div class="char-card">
-          <div class="char-frame">
-            <div class="char-avatar-wrap">
-              <div class="char-avatar">
-                <img src="${prof.avatarUrl || 'https://api.dicebear.com/9.x/pixel-art/svg?seed=devjourney'}"
-                     alt="avatar" class="char-avatar-img">
-              </div>
-              <div class="char-avatar-ring"></div>
-            </div>
-          </div>
-          <div class="char-class-icon">${charClass.icon}</div>
-          <div class="char-name">${escHtml(prof.name || 'Dev')}</div>
-          <div class="char-class-title">${charClass.title}</div>
-          <div class="char-level-badge">LEVEL ${level} &nbsp;·&nbsp; ${levelName}</div>
-          <div class="char-xp-bar-wrap">
-            <div class="char-xp-label-row">
-              <span class="char-xp-label">XP</span>
-              <span class="char-xp-val">${xp} / ${xpNext}</span>
-            </div>
-            <div class="char-xp-track">
-              <div class="char-xp-fill" style="width:${xpPct}%"></div>
-              <div class="char-xp-glow" style="left:${xpPct}%"></div>
-            </div>
-            <div class="char-xp-sub">${Math.max(0, xpNext - xp)} XP to next level</div>
-          </div>
-          <div class="char-hp-row">
-            <span class="char-hp-label">HP</span>
-            <span class="char-hearts">${hearts}</span>
-            <span class="char-hp-val">${hp}/5</span>
-          </div>
-          <div class="char-hp-sub">from ${streak}-day streak</div>
-        </div>
-
-        <div class="char-stats-card">
-          <div class="char-stats-title">// BATTLE RECORD</div>
-          <div class="char-stat-row"><span class="char-stat-key">DSA Solved</span><span class="char-stat-val" style="color:var(--neon-purple)">${getTotalNeetSolved()} / 150</span></div>
-          <div class="char-stat-row"><span class="char-stat-key">Fundamentals</span><span class="char-stat-val" style="color:var(--neon-cyan)">${getTotalLearningDone().done} / ${getTotalLearningDone().total}</span></div>
-          <div class="char-stat-row"><span class="char-stat-key">Projects Shipped</span><span class="char-stat-val" style="color:var(--neon-pink)">${getProjectsDone()} / ${DB.projects.length}</span></div>
-          <div class="char-stat-row"><span class="char-stat-key">Books Active</span><span class="char-stat-val" style="color:var(--neon-yellow)">${DB.books.filter(b=>b.read>0&&b.read<b.total).length}</span></div>
-          <div class="char-stat-row"><span class="char-stat-key">Papers Read</span><span class="char-stat-val" style="color:var(--neon-green)">${DB.research.filter(r=>r.status==='done').length}</span></div>
-          <div class="char-stat-row"><span class="char-stat-key">Activity Logs</span><span class="char-stat-val" style="color:var(--neon-purple)">${logCount}</span></div>
-          <div class="char-stat-row"><span class="char-stat-key">Total XP</span><span class="char-stat-val" style="color:var(--neon-cyan)">${xp}</span></div>
-          <div class="char-stat-row"><span class="char-stat-key">Joined</span><span class="char-stat-val" style="color:var(--text3)">${prof.joinDate || 'unknown'}</span></div>
-        </div>
+        ${charCard(v, statVals)}
+        ${battleRecord(v)}
       </div>
-
       <div class="profile-right">
-        <div class="radar-card">
-          <div class="radar-card-header">
-            <div class="radar-title">// STRENGTH RADAR</div>
-          </div>
-          <div class="radar-canvas-wrap">
-            <canvas id="profile-radar" width="400" height="400"></canvas>
-          </div>
-          <div class="radar-legend">
-            ${statVals.map(s => `
-              <div class="radar-legend-item">
-                <div class="radar-legend-dot" style="background:${s.color};box-shadow:0 0 6px ${s.color}"></div>
-                <span class="radar-legend-label">${s.label}</span>
-                <span class="radar-legend-val">${s.val}%</span>
-              </div>`).join('')}
-          </div>
-        </div>
-
-        <div class="radar-weights-card">
-          <div class="radar-card-header">
-            <div class="radar-title">// WEIGHT OVERRIDE</div>
-          </div>
-          <div class="radar-weights-grid">
-            ${statVals.map(s => `
-              <div class="radar-weight-row">
-                <div class="radar-weight-label"><i class="badge-dot" style="background:${s.color}"></i>${s.label}</div>
-                <div class="radar-weight-bar-wrap">
-                  <input type="range" min="0" max="2" step="0.1"
-                    value="${s.weight}"
-                    class="cp-range radar-weight-slider"
-                    style="--thumb-color:${s.color}"
-                    oninput="updateProfileWeight('${s.key}',this.value);document.getElementById('pw-val-${s.key}').textContent=parseFloat(this.value).toFixed(1)+'x'">
-                </div>
-                <span class="radar-weight-val" id="pw-val-${s.key}">${s.weight.toFixed(1)}x</span>
-                <span class="radar-auto-val" title="auto-calculated">${s.auto}%</span>
-              </div>`).join('')}
-          </div>
-          <div style="display:flex;gap:8px;margin-top:14px">
-            <button class="btn-ghost-sm" style="flex:1" onclick="resetProfileWeights()">[ reset weights ]</button>
-          </div>
-        </div>
+        ${strengthRadar(statVals, 'profile-radar')}
+        ${weightOverride(statVals)}
       </div>
     </div>
   `;
@@ -1710,6 +1628,8 @@ function guildBoardView(members) {
       ${guildGoalPanel('Monthly goals', 'month', goals.month)}
     </div>
 
+    ${guildTodayBoard()}
+
     <div class="section-label" style="margin-top:22px">// WHO SOLVED WHAT — THIS WEEK</div>
     <div class="member-cols">${members.map(guildMemberColumn).join('')}</div>
 
@@ -1725,6 +1645,47 @@ function guildBoardView(members) {
         ${res.length ? res.map(guildResourceItem).join('')
           : '<div class="empty-msg">No resources yet — add the first question &amp; answer.</div>'}
       </div>
+    </div>`;
+}
+
+// ── TODAY'S BOARD ────────────────────────────────────────────────────────────
+// The ranking rule from design/SQUAD.md: placement is whether you hit the
+// target YOU set, then who finished first, then progress ratio. Never raw
+// volume and never rating — otherwise the strongest member is permanently
+// first, the newest is permanently last, and the person who most needs a reason
+// to show up is told not to bother.
+//
+// GuildAPI.boardRows() has implemented this in both backends from the start;
+// nothing rendered it, so the columns of raw counts below were the whole board.
+function guildTodayBoard() {
+  const rows = (GuildAPI.boardRows && GuildAPI.boardRows()) || [];
+  if (!rows.length) return '';
+
+  const hits = rows.filter(r => r.hit).length;
+  return `
+    <div class="section-label" style="margin-top:22px">// TODAY — ${hits} of ${rows.length} hit their target</div>
+    <div class="card">
+      <ol class="today-board">
+        ${rows.map((r, i) => {
+          const pct  = r.target > 0 ? Math.min(100, Math.round(r.solved / r.target * 100)) : 0;
+          const tier = cfTier(r.rating);
+          return `
+          <li class="tb-row ${r.hit ? 'is-hit' : ''} ${r.me ? 'is-me' : ''}">
+            <span class="tb-rank">${r.hit ? i + 1 : '–'}</span>
+            <span class="avatar avatar-sm">${escHtml(initialsOf(r.name))}</span>
+            <span class="tb-name">${escHtml(r.name)}${r.me ? ' (you)' : ''}
+              ${tier ? `<span class="tb-tier ${tier.cls}" title="${escHtml(tier.name)}">${r.rating}</span>` : ''}
+            </span>
+            <span class="tb-track" role="img"
+                  aria-label="${r.solved} of ${r.target} solved">
+              <span class="tb-fill" style="width:${pct}%"></span>
+            </span>
+            <span class="tb-count">${r.solved}/${r.target}</span>
+            <span class="tb-flag">${r.hit ? '✓' : ''}</span>
+          </li>`;
+        }).join('')}
+      </ol>
+      <div class="tb-note">Ranked by hitting your own target — not by who solved most.</div>
     </div>`;
 }
 
@@ -1765,7 +1726,7 @@ function guildMemberColumn(m) {
         ${count ? m.solves.map(s => `
           <div class="solve">
             <span class="diff diff-${s.difficulty}">${label[s.difficulty] || 'M'}</span>
-            ${s.url ? `<a class="solve-title" href="${escHtml(s.url)}" target="_blank" rel="noopener">${escHtml(s.title)}</a>`
+            ${s.url ? `<a class="solve-title" href="${safeUrl(s.url)}" target="_blank" rel="noopener noreferrer">${escHtml(s.title)}</a>`
                     : `<span class="solve-title">${escHtml(s.title)}</span>`}
             ${s.topic ? `<span class="solve-topic">${escHtml(s.topic)}</span>` : ''}
             ${m.me ? `<button class="solve-x" onclick="guildRemoveSolve('${s.id}')" aria-label="Remove">✕</button>` : ''}
@@ -1780,7 +1741,7 @@ function guildResourceItem(r) {
   return `
     <div class="res-item">
       <div class="res-q">${escHtml(r.title)}
-        ${r.url ? `<a class="res-link" href="${escHtml(r.url)}" target="_blank" rel="noopener">↗</a>` : ''}
+        ${r.url ? `<a class="res-link" href="${safeUrl(r.url)}" target="_blank" rel="noopener noreferrer">↗</a>` : ''}
         ${mine ? `<button class="res-x" onclick="guildRemoveResource('${r.id}')" aria-label="Remove">✕</button>` : ''}
       </div>
       ${r.answer ? `<div class="res-a">${escHtml(r.answer)}</div>` : ''}
@@ -1936,18 +1897,41 @@ function guildJoinHtml(me) {
       </div>
     </div>
 
-    <div class="section-label">// START ONE</div>
-    <div class="card">
-      <label>Guild name</label>
-      <input type="text" id="g-new" class="cp-input" maxlength="32" placeholder="Grind Squad">
-      <button class="btn-neon" style="width:100%;margin-top:12px" onclick="guildCreate()">[ CREATE ]</button>
-    </div>
+    <div class="lobby">
+      <div class="lobby-head">
+        <div class="lobby-title">You are not in a guild yet</div>
+        <div class="lobby-sub">Start one and invite people, or join with a code someone sent you.</div>
+      </div>
 
-    <div class="section-label">// OR JOIN ONE</div>
-    <div class="card">
-      <label>Invite code</label>
-      <input type="text" id="g-code" class="cp-input" maxlength="12" placeholder="DJ-7K2K">
-      <button class="btn-neon" style="width:100%;margin-top:12px" onclick="guildJoin()">[ JOIN ]</button>
-    </div>
-    ${guildIsLocal() ? '' : `<div class="guild-actions"><button class="btn-ghost" onclick="guildSignOut()">Sign out</button></div>`}`;
+      <div class="lobby-cards">
+        <div class="lobby-card">
+          <div class="lobby-icon" aria-hidden="true">⚔</div>
+          <div class="lobby-card-title">Create a guild</div>
+          <div class="lobby-card-sub">You get an invite code to share. You own it.</div>
+          <label class="lobby-label" for="g-new">Guild name</label>
+          <input type="text" id="g-new" class="cp-input" maxlength="32" placeholder="Grind Squad"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();guildCreate()}">
+          <button class="lobby-btn lobby-btn-primary" onclick="guildCreate()">Create guild</button>
+        </div>
+
+        <div class="lobby-divider" aria-hidden="true"><span>or</span></div>
+
+        <div class="lobby-card">
+          <div class="lobby-icon" aria-hidden="true">🛡</div>
+          <div class="lobby-card-title">Join a guild</div>
+          <div class="lobby-card-sub">Paste the code a guildmate gave you.</div>
+          <label class="lobby-label" for="g-code">Invite code</label>
+          <input type="text" id="g-code" class="cp-input lobby-code" maxlength="12" placeholder="DJ-7K2K"
+                 autocapitalize="characters" spellcheck="false"
+                 oninput="this.value=this.value.toUpperCase()"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();guildJoin()}">
+          <button class="lobby-btn" onclick="guildJoin()">Join guild</button>
+        </div>
+      </div>
+
+      <div class="lobby-foot">
+        Everyone sets their own daily target. The board ranks by whether you hit
+        yours — not by who solved the most.
+      </div>
+    </div>`;
 }
