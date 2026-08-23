@@ -75,10 +75,23 @@ body {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 0 4px 20px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 16px;
 }
+
+/* Sized in CSS as well as on the element, so the sidebar does not reflow while
+   the image decodes. min-width stops flex squeezing it when the name wraps. */
+.brand-mark {
+  flex: 0 0 auto;
+  width: auto;
+  height: 40px;
+}
+
+.brand-text { min-width: 0; }
 
 .brand-name {
   font-family: var(--font-title);
@@ -163,6 +176,13 @@ nav {
 .export-btn:hover {
   border-color: var(--neon-purple);
   color: var(--neon-purple);
+}
+
+/* Export and import sit side by side — a backup you cannot load back is not
+   a backup, so the pair belongs together. */
+.backup-btns {
+  display: flex;
+  gap: 6px;
 }
 
 /* ── CONTENT ────────────────────────────────────────────────────────────── */
@@ -850,6 +870,12 @@ nav {
 }
 
 .cal-day {
+  /* A real <button>, so the browser gives it keyboard focus and Enter/Space
+     for free. These reset the UA button styling the class assumes away. */
+  appearance: none;
+  background: none;
+  padding: 0;
+  font: inherit;
   aspect-ratio: 1;
   display: flex;
   align-items: center;
@@ -1608,7 +1634,7 @@ nav {
 
 /* ── TAGS ───────────────────────────────────────────────────────────────── */
 
-.proj-tag { font-family: var(--font-mono); font-size: 12px; padding: 2px 7px; border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--rule); color: var(--neon-purple); cursor: pointer; transition: all .12s; }
+.proj-tag { appearance: none; font: inherit; font-family: var(--font-mono); font-size: 12px; padding: 2px 7px; border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--rule); color: var(--neon-purple); cursor: pointer; transition: all .12s; }
 .proj-tag:hover { background: var(--danger-soft); border-color: var(--danger); color: var(--neon-pink); }
 .tag-editor { display: flex; flex-wrap: wrap; gap: 4px; }
 
@@ -2604,7 +2630,10 @@ nav {
 /* ── SIDEBAR AUTH STRIP ────────────────────────────────────────────────────── */
 .auth-strip { margin-bottom: 10px; }
 .auth-me { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius);
-  cursor: pointer; transition: background .12s; }
+  cursor: pointer; transition: background .12s;
+  /* It is a <button> now, for keyboard reach — undo the UA chrome. */
+  appearance: none; background: none; border: 0; width: 100%; font: inherit; text-align: left; }
+.auth-avatar-img { object-fit: cover; }
 .auth-me:hover { background: var(--surface-sunken); }
 .auth-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
@@ -2612,3 +2641,32 @@ nav {
   border: none; border-radius: var(--radius); font-family: var(--font-body); font-size: 13px;
   font-weight: 600; cursor: pointer; }
 .auth-signin:hover { background: var(--accent-hover); }
+
+
+/* ── FOCUS ───────────────────────────────────────────────────────────────────
+   One rule, defined against the tokens so every layer — quest-skin, guild,
+   neon — inherits it. Focus styling previously existed only in this file, so
+   keyboard focus vanished on the newer surfaces. */
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Never remove the ring without replacing it. */
+.nav-btn:focus-visible,
+.cal-day:focus-visible,
+.tb-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

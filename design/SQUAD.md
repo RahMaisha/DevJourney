@@ -31,49 +31,21 @@ without it being visible as a lesser commitment — the board shows `2/2 done`, 
 
 ---
 
-## Data model (Supabase / Postgres)
+## Data model
 
-```sql
-create table profiles (
-  id            uuid primary key references auth.users on delete cascade,
-  display_name  text not null,
-  cf_handle     text,                        -- optional Codeforces link
-  cf_rating     int,                         -- cached, refreshed nightly
-  tz            text not null default 'Asia/Dhaka',
-  created_at    timestamptz default now()
-);
+The shipped schema is `supabase/schema.sql` — read it there rather than here, so
+there is only one copy to keep true. It uses `guilds` / `guild_members`, plus
+`daily_logs` for the board and `guild_goals`, `solved_problems` and `resources`
+for the dashboard.
 
-create table squads (
-  id             uuid primary key default gen_random_uuid(),
-  name           text not null,
-  invite_code    text not null unique,       -- e.g. GRIND-7K2
-  default_target int  not null default 3,    -- a suggestion, not a rule
-  owner_id       uuid not null references profiles(id),
-  created_at     timestamptz default now()
-);
+What the ranking rule requires of any schema:
 
-create table squad_members (
-  squad_id   uuid references squads(id)   on delete cascade,
-  profile_id uuid references profiles(id) on delete cascade,
-  joined_at  timestamptz default now(),
-  primary key (squad_id, profile_id)
-);
-
--- One row per member per day. This is the whole product.
-create table daily_logs (
-  id           uuid primary key default gen_random_uuid(),
-  squad_id     uuid not null references squads(id)   on delete cascade,
-  profile_id   uuid not null references profiles(id) on delete cascade,
-  log_date     date not null,               -- member's LOCAL date
-  target       int  not null,               -- this member's target that day
-  solved       int  not null default 0,
-  completed_at timestamptz,                 -- set when solved >= target
-  source       text not null default 'manual',   -- 'manual' | 'codeforces'
-  unique (squad_id, profile_id, log_date)
-);
-
-create index on daily_logs (squad_id, log_date);
-```
+- **A per-member target stored per day**, not one number for the whole guild —
+  a target the member can change without it reading as a lesser commitment.
+- **A completion timestamp**, so "who finished first" can break ties among
+  everyone who hit their target.
+- **Rating is optional metadata.** It may be stored and displayed; it must never
+  appear in an `order by`.
 
 ### Today's board
 
@@ -83,7 +55,7 @@ select p.display_name, p.cf_handle, p.cf_rating,
        (d.solved >= d.target) as hit
 from daily_logs d
 join profiles p on p.id = d.profile_id
-where d.squad_id = $1 and d.log_date = $2
+where d.guild_id = $1 and d.log_date = $2
 order by hit desc,                                    -- target-hitters first
          d.completed_at asc nulls last,               -- then who got there first
          (d.solved::float / nullif(d.target,0)) desc; -- then by progress
@@ -96,28 +68,14 @@ all-time aggregate anywhere in the query.
 
 ## Row-level security
 
-Without RLS, any authenticated user can read every squad in your database. Turn it on
-before you invite anyone.
+Without RLS, any authenticated user can read every guild in the database. It is on
+for every table — see `supabase/schema.sql`, which is the authority.
 
-```sql
-alter table daily_logs    enable row level security;
-alter table squad_members enable row level security;
-alter table squads        enable row level security;
+The two rules that matter, whatever the table names:
 
--- Read logs only for squads you belong to.
-create policy "read own squad logs" on daily_logs for select
-using (exists (
-  select 1 from squad_members m
-  where m.squad_id = daily_logs.squad_id and m.profile_id = auth.uid()
-));
+- **Read** is scoped to guilds you belong to, never global.
+- **Write** is scoped to your own row, so nobody can post a score as someone else.
 
--- Write only your OWN row. Stops anyone posting a score as someone else.
-create policy "insert own logs" on daily_logs for insert
-with check (profile_id = auth.uid());
-
-create policy "update own logs" on daily_logs for update
-using (profile_id = auth.uid());
-```
 
 ---
 

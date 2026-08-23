@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DevJourney</title>
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="icon" href="./logo.png" type="image/png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#FAF8F4" id="meta-theme">
 <script>
@@ -23,37 +26,50 @@
 <link rel="stylesheet" href="./quest-skin.css">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./guild.css">
+<link rel="stylesheet" href="./auth.css">
 <link rel="stylesheet" href="./neon.css">
 </head>
 <body>
 
-<div id="app">
+<!-- The front door. Owns the page until a session is resolved; app is hidden
+     behind it so nothing renders for a signed-out visitor. -->
+<div id="auth-gate" hidden></div>
+
+<div id="app" hidden>
 
   <!-- SIDEBAR -->
   <aside id="sidebar">
     <div class="brand">
-      <div class="brand-name">DEV//JOURNEY</div>
-      <div class="brand-sub">level up, daily</div>
+      <img src="./logo.png" alt="" class="brand-mark" width="34" height="47">
+      <div class="brand-text">
+        <div class="brand-name">DEV//JOURNEY</div>
+        <div class="brand-sub">level up, daily</div>
+      </div>
     </div>
 
-    <nav>
-      <button class="nav-btn active" data-tab="home">Home</button>
-      <button class="nav-btn" data-tab="dsa">DSA / Neetcode</button>
-      <button class="nav-btn" data-tab="books">Books</button>
-      <button class="nav-btn" data-tab="learning">Fundamentals</button>
-      <button class="nav-btn" data-tab="projects">Projects</button>
-      <button class="nav-btn" data-tab="skills">Skills</button>
-      <button class="nav-btn" data-tab="research">Research</button>
-      <button class="nav-btn" data-tab="later">Learn Later</button>
-      <button class="nav-btn" data-tab="journal">Journal</button>
-      <button class="nav-btn" data-tab="guild">Guild</button>
-      <button class="nav-btn" data-tab="settings">Settings</button>
-      <button class="nav-btn" data-tab="profile">Profile</button>
+    <nav role="tablist" aria-label="Sections">
+      <button class="nav-btn active" role="tab" aria-selected="true" aria-controls="tab-home" data-tab="home">Home</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-dsa" data-tab="dsa">DSA / Neetcode</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-books" data-tab="books">Books</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-learning" data-tab="learning">Fundamentals</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-projects" data-tab="projects">Projects</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-skills" data-tab="skills">Skills</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-research" data-tab="research">Research</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-later" data-tab="later">Learn Later</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-journal" data-tab="journal">Journal</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-guild" data-tab="guild">Guild</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-settings" data-tab="settings">Settings</button>
+      <button class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-profile" data-tab="profile">Profile</button>
     </nav>
 
     <div class="sidebar-footer">
       <div id="auth-strip" class="auth-strip"></div>
-      <button class="export-btn" onclick="exportData()">↓ Export JSON</button>
+      <div id="sync-chip" class="sync-chip" hidden></div>
+      <div class="backup-btns">
+        <button class="export-btn" onclick="exportData()">↓ Export</button>
+        <button class="export-btn" onclick="openImportData()">↑ Import</button>
+      </div>
+      <button class="export-btn" style="margin-top:6px" onclick="authSignOut()">Log out</button>
     </div>
   </aside>
 
@@ -63,25 +79,25 @@
       <span class="banner-text">DEV//JOURNEY</span>
       <span class="banner-status">● ONLINE</span>
     </div>
-    <div id="tab-home"     class="tab active"></div>
-    <div id="tab-dsa"      class="tab"></div>
-    <div id="tab-books"    class="tab"></div>
-    <div id="tab-learning" class="tab"></div>
-    <div id="tab-projects" class="tab"></div>
-    <div id="tab-skills"   class="tab"></div>
-    <div id="tab-research" class="tab"></div>
-    <div id="tab-later"    class="tab"></div>
-    <div id="tab-journal"  class="tab"></div>
-    <div id="tab-guild"    class="tab"></div>
-    <div id="tab-settings" class="tab"></div>
-    <div id="tab-profile"  class="tab"></div>
+    <div id="tab-home"     class="tab active" role="tabpanel" tabindex="0"></div>
+    <div id="tab-dsa"      class="tab" role="tabpanel" tabindex="0"></div>
+    <div id="tab-books"    class="tab" role="tabpanel" tabindex="0"></div>
+    <div id="tab-learning" class="tab" role="tabpanel" tabindex="0"></div>
+    <div id="tab-projects" class="tab" role="tabpanel" tabindex="0"></div>
+    <div id="tab-skills"   class="tab" role="tabpanel" tabindex="0"></div>
+    <div id="tab-research" class="tab" role="tabpanel" tabindex="0"></div>
+    <div id="tab-later"    class="tab" role="tabpanel" tabindex="0"></div>
+    <div id="tab-journal"  class="tab" role="tabpanel" tabindex="0"></div>
+    <div id="tab-guild"    class="tab" role="tabpanel" tabindex="0"></div>
+    <div id="tab-settings" class="tab" role="tabpanel" tabindex="0"></div>
+    <div id="tab-profile"  class="tab" role="tabpanel" tabindex="0"></div>
   </main>
 
 </div>
 
 <!-- MODAL -->
 <div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal(event)">
-  <div class="modal" id="modal-box">
+  <div class="modal" id="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-header">
       <h3 id="modal-title">Edit</h3>
       <button class="modal-close" onclick="closeModalDirect()">[ ESC ]</button>
@@ -102,60 +118,31 @@
 <script src="./render.js"></script>
 <script src="./app.js"></script>
 <script src="./xp.js"></script>
+<script src="./cloud.js"></script>
+<script src="./github.js"></script>
+<script src="./auth.js"></script>
 <script>
 // ── PROFILE WEIGHT HANDLERS ───────────────────────────────────────────────
+// Redraw both radars live, without a full re-render. The stat maths lives in
+// getHomeProfileStats() — this used to carry its own third copy of it, along
+// with a third copy of the axis palette.
 function updateProfileWeight(key, val) {
   DB.profileOverrides = DB.profileOverrides || {};
   DB.profileOverrides[key] = parseFloat(val);
   saveData();
-  // Redraw radar live without full re-render
-  const learn = getTotalLearningDone();
-  const streak = getStreak();
-  function autoStat(k) {
-    const neetPct  = Math.round(getTotalNeetSolved() / 150 * 100);
-    const learnPct = learn.total ? Math.round(learn.done / learn.total * 100) : 0;
-    const projDone = getProjectsDone(), projTotal = DB.projects.length || 1;
-    const booksPct = DB.books.length ? Math.round(DB.books.reduce((s,b) => s + (b.read/Math.max(b.total,1)), 0) / DB.books.length * 100) : 0;
-    const papersDone = DB.research.filter(r => r.status === 'done').length;
-    const papersTotal = DB.research.length || 1;
-    const streakScore = Math.min(100, streak * 10);
-    const jobSkillAvg = DB.skills.job.length ? Math.round(DB.skills.job.reduce((s,sk) => s + sk.level, 0) / DB.skills.job.length) : 0;
-    const map = { dsa: neetPct, fundamentals: learnPct, projects: Math.round(projDone/projTotal*100), reading: Math.round((booksPct + Math.round(papersDone/papersTotal*100))/2), consistency: streakScore, skills: jobSkillAvg };
-    return map[k] || 0;
-  }
-  const AXES = [
-    { key:'dsa', label:'DSA', color:'#c96fff' },
-    { key:'fundamentals', label:'Fundamentals', color:'#00eeff' },
-    { key:'projects', label:'Projects', color:'#ff4d8d' },
-    { key:'reading', label:'Reading', color:'#ffe44d' },
-    { key:'consistency', label:'Consistency', color:'#4dff91' },
-    { key:'skills', label:'Skills', color:'#c96fff' },
-  ];
-  const ov = DB.profileOverrides || {};
-  const statVals = AXES.map(a => {
-    const auto = autoStat(a.key);
-    const weight = ov[a.key] !== undefined ? parseFloat(ov[a.key]) : 1;
-    const v = Math.min(100, Math.round(auto * weight));
-    // update legend
-    const el = document.querySelector(`#pw-val-${a.key}`);
-    // update legend val color spans
-    const legVals = document.querySelectorAll('.radar-legend-val');
-    return { ...a, auto, weight, val: v };
+
+  const statVals = getHomeProfileStats();
+  ['profile-radar', 'home-radar'].forEach(id => {
+    if (document.getElementById(id)) drawRadar(statVals, id);
   });
-  drawRadar(statVals);
-  // Also redraw home-radar if visible
-  if (document.getElementById('home-radar')) {
-    drawRadar(statVals, 'home-radar');
-  }
-  // Update legend values
-  AXES.forEach((a,i) => {
-    // profile tab legend
-    const el = document.querySelectorAll('.radar-legend-val')[i];
-    if (el) el.textContent = statVals[i].val + '%';
-    // home tab legend
-    const hel = document.querySelector(`.home-radar-val-${a.key}`);
-    if (hel) hel.textContent = statVals[i].val + '%';
+
+  statVals.forEach(s => {
+    // Profile tab legend has no per-axis class; Home tab's does.
+    const hel = document.querySelector(`.home-radar-val-${s.key}`);
+    if (hel) hel.textContent = s.val + '%';
   });
+  const profLegend = document.querySelectorAll('#tab-profile .radar-legend-val');
+  profLegend.forEach((el, i) => { if (statVals[i]) el.textContent = statVals[i].val + '%'; });
 }
 
 function resetProfileWeights() {
@@ -170,6 +157,20 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 // Also try immediately in case scripts load synchronously
 if (typeof RENDERS !== 'undefined') RENDERS.profile = renderProfile;
+</script>
+
+<script>
+  // sw.js has shipped since the PWA work but nothing ever registered it, so the
+  // manifest, the icons and the caching strategy were all inert. Register on
+  // load so it never competes with first paint. file:// has no worker support
+  // and localhost is treated as secure, so guard on both.
+  if ('serviceWorker' in navigator &&
+      (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .catch(err => console.warn('[devjourney] service worker registration failed', err));
+    });
+  }
 </script>
 
 </body>
