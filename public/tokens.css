@@ -45,17 +45,17 @@
      only categorical set; the JS reads them through cssVar() rather than
      carrying its own copy, which is how the old neon palette survived the
      re-skin and kept rendering lime on white. Tuned for >=3:1 on --surface. */
-  --chart-1: #6B3FA0;   /* dsa           */
+  --chart-1: #674890;   /* dsa           */
   --chart-2: #16697A;   /* fundamentals  */
-  --chart-3: #B03A6E;   /* projects      */
+  --chart-3: #9F4D6E;   /* projects      */
   --chart-4: #8A6212;   /* reading       */
   --chart-5: #2E7D57;   /* consistency   */
-  --chart-6: #3F5BA9;   /* skills        */
+  --chart-6: #435CA1;   /* skills        */
 
   /* ── SEMANTIC STATE ───────────────────────────────────────────────────── */
   /* Accent doubles as "done / on track" — do not add a second green.       */
   --warn:      #7F5F12;   --warn-soft:   #F7EFDB;
-  --danger:    #A6402F;   --danger-soft: #F8E7E3;
+  --danger:    #984C3E;   --danger-soft: #F8E7E3;
   --info:      #3D6280;   --info-soft:   #E7EEF3;
 
   /* ── BANNER — the one place colour goes big ───────────────────────────── */
@@ -143,7 +143,7 @@
 
     --chart-1: #C9A5F0;
     --chart-2: #6FC7D8;
-    --chart-3: #F094BC;
+    --chart-3: #EE96BC;
     --chart-4: #E0BE6A;
     --chart-5: #86C6A6;
     --chart-6: #9DB2F0;
@@ -153,8 +153,8 @@
     --accent-soft:  #2E4038;
     --accent-ink:   #14251D;
 
-    --warn:      #E3B65E;   --warn-soft:   #3B3421;
-    --danger:    #EC8C7A;   --danger-soft: #3E2A26;
+    --warn:      #DFB76B;   --warn-soft:   #3B3421;
+    --danger:    #E49181;   --danger-soft: #3E2A26;
     --info:      #8FB4D2;   --info-soft:   #26333D;
 
     --banner-from: #2C5344;
@@ -189,7 +189,7 @@
 
   --chart-1: #C9A5F0;
   --chart-2: #6FC7D8;
-  --chart-3: #F094BC;
+  --chart-3: #EE96BC;
   --chart-4: #E0BE6A;
   --chart-5: #86C6A6;
   --chart-6: #9DB2F0;
@@ -199,8 +199,8 @@
   --accent-soft:  #2E4038;
   --accent-ink:   #14251D;
 
-  --warn:      #E3B65E;   --warn-soft:   #3B3421;
-  --danger:    #EC8C7A;   --danger-soft: #3E2A26;
+  --warn:      #DFB76B;   --warn-soft:   #3B3421;
+  --danger:    #E49181;   --danger-soft: #3E2A26;
   --info:      #8FB4D2;   --info-soft:   #26333D;
 
   --banner-from: #2C5344;
@@ -227,32 +227,32 @@
 
 :root {
   --tier-newbie:     #5F646E;   /* < 1200            */
-  --tier-pupil:      #256828;   /* 1200–1399         */
+  --tier-pupil:      #27682A;   /* 1200–1399         */
   --tier-specialist: #00757F;   /* 1400–1599         */
-  --tier-expert:     #1565C0;   /* 1600–1899         */
-  --tier-cm:         #6A1B9A;   /* 1900–2099         */
-  --tier-master:     #A84600;   /* 2100–2399         */
-  --tier-gm:         #C62828;   /* 2400+             */
+  --tier-expert:     #3668A8;   /* 1600–1899         */
+  --tier-cm:         #5F397D;   /* 1900–2099         */
+  --tier-master:     #9C5028;   /* 2100–2399         */
+  --tier-gm:         #A75149;   /* 2400+             */
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --tier-newbie:     #AAB0B8;
-    --tier-pupil:      #86D08A;
+    --tier-pupil:      #8ACF8D;
     --tier-specialist: #4DD0E1;
     --tier-expert:     #7FBBF7;
     --tier-cm:         #D9A5E3;
-    --tier-master:     #FFB74D;
+    --tier-master:     #F4BB6E;
     --tier-gm:         #F49A9A;
   }
 }
 
 :root[data-theme="dark"] {
   --tier-newbie:     #AAB0B8;
-  --tier-pupil:      #86D08A;
+  --tier-pupil:      #8ACF8D;
   --tier-specialist: #4DD0E1;
   --tier-expert:     #7FBBF7;
   --tier-cm:         #D9A5E3;
-  --tier-master:     #FFB74D;
+  --tier-master:     #F4BB6E;
   --tier-gm:         #F49A9A;
 }
