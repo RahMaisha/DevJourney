@@ -44,6 +44,15 @@
 /* ── BRAND ────────────────────────────────────────────────────────────────── */
 
 .auth-brand { text-align: center; margin-bottom: 24px; }
+
+/* The mark carries the identity here, so it leads. Width and height are on the
+   element too, so the panel does not jump when it decodes. */
+.auth-brand-mark {
+  display: block;
+  width: auto;
+  height: 96px;
+  margin: 0 auto 14px;
+}
 .auth-brand-name {
   font-family: var(--font-title);
   font-size: 24px;

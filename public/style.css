@@ -75,10 +75,23 @@ body {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 0 4px 20px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 16px;
 }
+
+/* Sized in CSS as well as on the element, so the sidebar does not reflow while
+   the image decodes. min-width stops flex squeezing it when the name wraps. */
+.brand-mark {
+  flex: 0 0 auto;
+  width: auto;
+  height: 40px;
+}
+
+.brand-text { min-width: 0; }
 
 .brand-name {
   font-family: var(--font-title);

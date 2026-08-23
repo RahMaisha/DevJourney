@@ -102,6 +102,7 @@ function authRender() {
   authEl().innerHTML = `
     <div class="auth-panel">
       <div class="auth-brand">
+        <img src="./logo.png" alt="" class="auth-brand-mark" width="70" height="96">
         <div class="auth-brand-name">DEV//JOURNEY</div>
         <div class="auth-brand-sub">level up, daily</div>
       </div>
@@ -311,6 +312,7 @@ async function authBoot() {
     authEl().innerHTML = `
       <div class="auth-panel">
         <div class="auth-brand">
+          <img src="./logo.png" alt="" class="auth-brand-mark" width="70" height="96">
           <div class="auth-brand-name">DEV//JOURNEY</div>
           <div class="auth-brand-sub">not configured</div>
         </div>

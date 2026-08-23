@@ -2,7 +2,7 @@
 // tracker itself comes from the account, with a per-account localStorage copy
 // behind it, so a cached shell plus that copy is a working offline app.
 // Bump SHELL_VERSION whenever a shell file changes.
-const SHELL_VERSION = 'dj-shell-v11';
+const SHELL_VERSION = 'dj-shell-v12';
 
 // Must match the files index.html actually loads. addAll() is atomic: one 404
 // rejects the whole install and the worker never activates, silently — which is
@@ -18,6 +18,9 @@ const SHELL = [
   './guild.css',
   './neon.css',
   './auth.css',
+  './logo.png',
+  './favicon.ico',
+  './icons/icon-192.png',
   './fonts/pixelify-latin.woff2',
   './fonts/silkscreen-400-latin.woff2',
   './fonts/silkscreen-700-latin.woff2',
